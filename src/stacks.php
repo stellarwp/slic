@@ -1010,7 +1010,7 @@ function slic_stacks_migrate_legacy() {
 	// The docker command of a Compose executable such as `docker --context remote compose --ansi never` keeps its flags.
 	$docker = preg_match( '/^(.*?\S)\s+compose(\s.*)?$/', trim( docker_compose_bin() ), $matches ) ? $matches[1] : docker_bin();
 	// The endpoint 2.x used goes in docker's own flags, which every shell passes as they are; docker refuses a second one.
-	if ( ! preg_match( '/\s(--context|-c|--host|-H)(\s|=)/', $docker . ' ' ) ) {
+	if ( ! preg_match( '/\s(?:--(?:context|host)(?:\s|=)|-[cH])/', $docker . ' ' ) ) {
 		if ( getenv( 'DOCKER_HOST' ) ) {
 			$docker .= ' --host ' . escapeshellarg( getenv( 'DOCKER_HOST' ) );
 		} elseif ( getenv( 'DOCKER_CONTEXT' ) ) {

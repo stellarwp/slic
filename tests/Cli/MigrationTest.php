@@ -189,6 +189,18 @@ class MigrationTest extends BaseTestCase {
 		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} --context remote-qa rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
 	}
 
+	public function test_the_2x_notice_keeps_an_attached_short_endpoint_flag_alone(): void {
+		// Docker reads `-corbstack` as `-c orbstack`, and refuses `--host` beside it.
+		$env = $this->dockerMockLogEnv();
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} -corbstack compose\nDOCKER_HOST=tcp://127.0.0.1:2375\n" );
+		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
+
+		$output = $this->slicExec( 'using', $env );
+
+		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -corbstack ps -a ", $output, 'The listing should reach the endpoint the Compose executable names.' );
+		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -corbstack rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
+	}
+
 	public function test_a_missing_2x_target_still_says_how_to_stop_the_containers(): void {
 		file_put_contents( self::slicRoot() . '/.env.slic.run', "SLIC_PLUGINS_DIR={$this->pluginsDir}\nSLIC_CURRENT_PROJECT=missing-plugin\n" );
 
