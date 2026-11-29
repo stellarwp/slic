@@ -189,6 +189,33 @@ class MigrationTest extends BaseTestCase {
 		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} --context remote-qa rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
 	}
 
+	public function test_the_2x_notice_reads_a_docker_option_value_as_a_value(): void {
+		// The ` -c` in this --config directory is part of its value, so the executable names no endpoint.
+		$env       = $this->dockerMockLogEnv();
+		$configDir = $this->createTempDir() . '/fixture -config';
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} --config '{$configDir}' compose\n" );
+		file_put_contents( $this->pluginsDir . '/test-plugin/.env.slic.local', "DOCKER_HOST=tcp://127.0.0.1:2375\n" );
+		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
+
+		$output = $this->slicExec( 'using', $env );
+
+		$docker = $env['SLIC_DOCKER_BIN'] . ' --config ' . escapeshellarg( $configDir ) . ' --host ' . escapeshellarg( 'tcp://127.0.0.1:2375' );
+		$this->assertStringContainsString( "  {$docker} ps -a ", $output, 'The listing should reach the endpoint the target set.' );
+		$this->assertStringContainsString( "  {$docker} rm -f ", $output, 'The removal should reach the endpoint the target set.' );
+	}
+
+	public function test_the_2x_notice_finds_an_endpoint_flag_in_a_short_flag_group(): void {
+		// Docker reads `-Dc orbstack` as `-D -c orbstack`, and refuses `--host` beside it.
+		$env = $this->dockerMockLogEnv();
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} -Dc orbstack compose\nDOCKER_HOST=tcp://127.0.0.1:2375\n" );
+		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
+
+		$output = $this->slicExec( 'using', $env );
+
+		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -Dc orbstack ps -a ", $output, 'The listing should reach the endpoint the Compose executable names.' );
+		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -Dc orbstack rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
+	}
+
 	public function test_the_2x_notice_keeps_an_attached_short_endpoint_flag_alone(): void {
 		// Docker reads `-corbstack` as `-c orbstack`, and refuses `--host` beside it.
 		$env = $this->dockerMockLogEnv();
