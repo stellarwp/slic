@@ -926,72 +926,6 @@ function slic_stacks_detect_worktree($path) {
 }
 
 /**
- * Returns the docker command that reaches the Docker endpoint a slic 2.x Compose executable reached, for the upgrade's
- * cleanup instructions.
- *
- * The docker part of an executable such as `docker --context remote compose --ansi never` keeps its options. Without an
- * endpoint among them, the `DOCKER_HOST` or `DOCKER_CONTEXT` and `DOCKER_CONFIG` of the environment are added as docker's
- * own options, which every shell passes as they are; docker refuses a second endpoint option.
- *
- * @param string $compose_bin The Compose executable slic 2.x was configured with.
- *
- * @return string The docker command, with its options.
- */
-function slic_stacks_legacy_docker_command( $compose_bin ) {
-	$compose_bin = trim( $compose_bin );
-	try {
-		$words = is_file( $compose_bin ) ? [ $compose_bin ] : docker_compose_prefix_argv( $compose_bin, DIRECTORY_SEPARATOR === '\\' );
-	} catch ( \InvalidArgumentException $e ) {
-		// Unbalanced quotes: slic cannot tell which options the executable has, so it adds none.
-		return preg_match( '/^(.*?\S)\s+compose(\s.*)?$/', $compose_bin, $matches ) ? $matches[1] : docker_bin();
-	}
-	$compose_at = array_search( 'compose', $words, true );
-	$words      = $compose_at ? array_slice( $words, 0, $compose_at ) : [ docker_bin() ];
-
-	// Read the options as docker does, so a value such as a --config directory is not taken for an option.
-	$long_with_value  = [ '--config', '--context', '--host', '--log-level', '--tlscacert', '--tlscert', '--tlskey' ];
-	$short_with_value = [ 'c' => '--context', 'H' => '--host', 'l' => '--log-level' ];
-	$given            = [];
-	for ( $i = 1, $count = count( $words ); $i < $count; $i++ ) {
-		$word = $words[ $i ];
-		if ( 0 === strpos( $word, '--' ) ) {
-			$name           = explode( '=', $word, 2 )[0];
-			$given[ $name ] = true;
-			if ( false === strpos( $word, '=' ) && in_array( $name, $long_with_value, true ) ) {
-				$i++;
-			}
-		} elseif ( '-' === ( $word[0] ?? '' ) ) {
-			// A group such as `-Dc orbstack`: the first option that takes a value takes the rest of the word, or the next one.
-			for ( $j = 1, $length = strlen( $word ); $j < $length; $j++ ) {
-				if ( isset( $short_with_value[ $word[ $j ] ] ) ) {
-					$given[ $short_with_value[ $word[ $j ] ] ] = true;
-					if ( $j === $length - 1 ) {
-						$i++;
-					}
-					break;
-				}
-			}
-		}
-	}
-
-	$docker = implode( ' ', array_map( static function ( $word ) {
-		return preg_match( '#^[\w./:=@,+-]+$#', $word ) ? $word : escapeshellarg( $word );
-	}, $words ) );
-	if ( empty( $given['--context'] ) && empty( $given['--host'] ) ) {
-		if ( getenv( 'DOCKER_HOST' ) ) {
-			$docker .= ' --host ' . escapeshellarg( getenv( 'DOCKER_HOST' ) );
-		} elseif ( getenv( 'DOCKER_CONTEXT' ) ) {
-			$docker .= ' --context ' . escapeshellarg( getenv( 'DOCKER_CONTEXT' ) );
-		}
-	}
-	if ( getenv( 'DOCKER_CONFIG' ) && empty( $given['--config'] ) ) {
-		$docker .= ' --config ' . escapeshellarg( getenv( 'DOCKER_CONFIG' ) );
-	}
-
-	return $docker;
-}
-
-/**
  * Migrates legacy .env.slic.run file to new stack system.
  * This ensures backward compatibility for existing slic installations.
  *
@@ -1073,13 +1007,24 @@ function slic_stacks_migrate_legacy() {
 	if ( $target_found && is_file( $target_path . '/.env.slic.local' ) ) {
 		load_env_file( $target_path . '/.env.slic.local' );
 	}
-	$docker = slic_stacks_legacy_docker_command( docker_compose_bin() );
+	// Rewriting a custom Docker endpoint into another command misreads one setting or another: show the settings instead.
+	$docker_settings = [];
+	foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG' ] as $key ) {
+		$value = (string) getenv( $key );
+		if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
+			$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
+		}
+	}
 	// Docker has no record of which Compose project is the 2.x one, so slic does not guess: it says how to find and remove it.
 	$notice = "<yellow>slic 3.0 runs each stack as its own Compose project, so it leaves any slic 2.x containers as they are.</yellow>" . PHP_EOL
-		. 'List the Compose containers on the Docker endpoint slic 2.x used, named after their project, with:' . PHP_EOL
-		. "  {$docker} ps -a --filter label=com.docker.compose.project" . PHP_EOL
+		. 'List the Compose containers, named after their project, with:' . PHP_EOL
+		. '  docker ps -a --filter label=com.docker.compose.project' . PHP_EOL
 		. 'and remove the slic 2.x ones, keeping their volumes, with:' . PHP_EOL
-		. "  {$docker} rm -f <container ID> [<container ID> ...]" . PHP_EOL . PHP_EOL;
+		. '  docker rm -f <container ID> [<container ID> ...]' . PHP_EOL
+		. ( $docker_settings
+			? 'slic 2.x reached Docker with these settings, so run the commands on that same Docker endpoint:' . PHP_EOL . implode( '', $docker_settings )
+			: '' )
+		. PHP_EOL;
 	foreach ( array_diff_key( getenv(), $saved_env ) as $key => $value ) {
 		putenv( $key );
 	}

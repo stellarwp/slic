@@ -2,6 +2,7 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use StellarWP\Slic\Test\Support\Factories\Directory;
 
 /**
@@ -144,88 +145,65 @@ class MigrationTest extends BaseTestCase {
 	}
 
 	public function test_migration_stops_no_containers_and_says_how_to(): void {
-		$env    = $this->dockerMockLogEnv();
+		// A default install: docker is `docker`, found on the PATH, and no Docker endpoint is configured.
+		$bin = $this->createTempDir();
+		symlink( $this->dockerMockEnv()['SLIC_DOCKER_BIN'], $bin . '/docker' );
+		$env = [ 'SLIC_DOCKER_BIN' => 'docker', 'SLIC_DOCKER_COMPOSE_BIN' => '', 'PATH' => $bin . PATH_SEPARATOR . getenv( 'PATH' ) ]
+			+ $this->dockerMockLogEnv();
+
 		$output = $this->slicExec( 'using', $env );
 
 		// Docker cannot tell which project is the 2.x one, so stopping one automatically could stop someone else's.
 		$this->assertDockerCalled( '/ (down|rm|stop|kill) /', 'The migration should not stop or remove any container.', false );
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} ps -a --filter label=com.docker.compose.project\n", $output, 'The user should be told how to list the Compose containers.' );
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} rm -f <container ID>", $output, 'The user should be told how to remove the 2.x containers.' );
-		// Command Prompt has no command substitution, no `VAR=value command` prefix and no single quotes.
-		$this->assertStringNotContainsString( '$(', $output, 'The commands should not need a POSIX shell.' );
-		$this->assertStringNotContainsString( "'", $output, 'The commands should not need a POSIX shell.' );
+		$this->assertStringContainsString( "\n  docker ps -a --filter label=com.docker.compose.project\n", $output, 'The user should be told how to list the Compose containers.' );
+		$this->assertStringContainsString( "\n  docker rm -f <container ID> [<container ID> ...]\n", $output, 'The user should be told how to remove the 2.x containers.' );
+		$this->assertStringNotContainsString( 'reached Docker with', $output, 'With no Docker endpoint configured there is no setting to show.' );
 		$this->assertStringContainsString( 'Migrated existing slic configuration', $output, 'The migration itself should still succeed.' );
 	}
 
-	public function test_the_2x_notice_reaches_the_docker_endpoint_2x_used(): void {
-		// 2.x restored the global plugins directory, overridden by the target, before it loaded the target's settings.
-		$otherDir = $this->createTempDir();
-		file_put_contents(
-			self::slicRoot() . '/.env.slic.run',
-			"SLIC_BASE_PLUGINS_DIR={$this->pluginsDir}\nSLIC_PLUGINS_DIR={$otherDir}\nSLIC_CURRENT_PROJECT=test-plugin\n"
-		);
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "DOCKER_CONTEXT=root-endpoint\n" );
-		file_put_contents( $this->pluginsDir . '/test-plugin/.env.slic.local', "DOCKER_CONTEXT=plugin-endpoint\nDOCKER_CONFIG=/plugin/docker-config\n" );
-
-		$env    = $this->dockerMockLogEnv();
-		$output = $this->slicExec( 'using', $env );
-
-		// The endpoint goes in docker's own flags, which every shell passes as they are.
-		$docker = $env['SLIC_DOCKER_BIN'] . ' --context ' . escapeshellarg( 'plugin-endpoint' ) . ' --config ' . escapeshellarg( '/plugin/docker-config' );
-		$this->assertStringContainsString( "{$docker} ps -a ", $output, 'The listing should reach the Docker endpoint 2.x used for the target.' );
-		$this->assertStringContainsString( "{$docker} rm -f ", $output, 'The removal should reach the Docker endpoint 2.x used for the target.' );
+	/**
+	 * The Docker settings slic 2.x was configured with, in the root and in the target `.env.slic.local`, that the notice
+	 * shows as they are, since rewriting them into a docker command got one case or another wrong.
+	 */
+	public static function legacyDockerSettingsProvider(): array {
+		return [
+			'context in the Compose executable, with options after compose' => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker --context remote-qa compose --ansi never', 'DOCKER_CONTEXT' => 'other' ], [] ],
+			'attached short context option'                                   => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker -corbstack compose', 'DOCKER_HOST' => 'tcp://127.0.0.1:2375' ], [] ],
+			'short option group'                                              => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker -Dc orbstack compose', 'DOCKER_HOST' => 'tcp://127.0.0.1:2375' ], [] ],
+			'option value that looks like an option'                          => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => "docker --config '/tmp/fixture -config' compose" ], [ 'DOCKER_HOST' => 'tcp://127.0.0.1:2375' ] ],
+			'context named compose'                                           => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker --context compose compose' ], [] ],
+			'docker command with its own options'                             => [ [ 'SLIC_DOCKER_BIN' => 'docker --context orbstack' ], [] ],
+			'Compose v1'                                                      => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker-compose' ], [] ],
+			'endpoint set by the target'                                      => [ [ 'DOCKER_CONTEXT' => 'root-endpoint' ], [ 'DOCKER_CONTEXT' => 'plugin-endpoint', 'DOCKER_CONFIG' => '/plugin/docker-config' ] ],
+		];
 	}
 
-	public function test_the_2x_notice_uses_the_docker_command_of_the_compose_bin(): void {
-		// A Compose executable such as `docker --context remote compose` names its endpoint itself.
+	/**
+	 * @param array<string,string> $rootSettings   The root `.env.slic.local` settings.
+	 * @param array<string,string> $targetSettings The target `.env.slic.local` settings, which 2.x loaded last.
+	 */
+	#[DataProvider( 'legacyDockerSettingsProvider' )]
+	public function test_the_2x_notice_shows_the_docker_settings_2x_used_as_they_are( array $rootSettings, array $targetSettings ): void {
+		$toEnvFile = static function ( array $settings ): string {
+			return implode( '', array_map( static function ( $key, $value ) {
+				return "{$key}={$value}\n";
+			}, array_keys( $settings ), $settings ) );
+		};
+		file_put_contents( self::slicRoot() . '/.env.slic.local', $toEnvFile( $rootSettings ) );
+		file_put_contents( $this->pluginsDir . '/test-plugin/.env.slic.local', $toEnvFile( $targetSettings ) );
 		$env = $this->dockerMockLogEnv();
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} --context remote-qa compose --ansi never\nDOCKER_CONTEXT=other\n" );
-		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
+		// Only the settings under test: the mock stands in for docker unless a setting names the executable.
+		$env = array_diff_key( $env, $rootSettings );
 
 		$output = $this->slicExec( 'using', $env );
 
-		// Docker refuses a second endpoint flag, and the executable's own one is the one 2.x reached.
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} --context remote-qa ps -a ", $output, 'The listing should reach the endpoint the Compose executable names.' );
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} --context remote-qa rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
-	}
-
-	public function test_the_2x_notice_reads_a_docker_option_value_as_a_value(): void {
-		// The ` -c` in this --config directory is part of its value, so the executable names no endpoint.
-		$env       = $this->dockerMockLogEnv();
-		$configDir = $this->createTempDir() . '/fixture -config';
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} --config '{$configDir}' compose\n" );
-		file_put_contents( $this->pluginsDir . '/test-plugin/.env.slic.local', "DOCKER_HOST=tcp://127.0.0.1:2375\n" );
-		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
-
-		$output = $this->slicExec( 'using', $env );
-
-		$docker = $env['SLIC_DOCKER_BIN'] . ' --config ' . escapeshellarg( $configDir ) . ' --host ' . escapeshellarg( 'tcp://127.0.0.1:2375' );
-		$this->assertStringContainsString( "  {$docker} ps -a ", $output, 'The listing should reach the endpoint the target set.' );
-		$this->assertStringContainsString( "  {$docker} rm -f ", $output, 'The removal should reach the endpoint the target set.' );
-	}
-
-	public function test_the_2x_notice_finds_an_endpoint_flag_in_a_short_flag_group(): void {
-		// Docker reads `-Dc orbstack` as `-D -c orbstack`, and refuses `--host` beside it.
-		$env = $this->dockerMockLogEnv();
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} -Dc orbstack compose\nDOCKER_HOST=tcp://127.0.0.1:2375\n" );
-		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
-
-		$output = $this->slicExec( 'using', $env );
-
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -Dc orbstack ps -a ", $output, 'The listing should reach the endpoint the Compose executable names.' );
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -Dc orbstack rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
-	}
-
-	public function test_the_2x_notice_keeps_an_attached_short_endpoint_flag_alone(): void {
-		// Docker reads `-corbstack` as `-c orbstack`, and refuses `--host` beside it.
-		$env = $this->dockerMockLogEnv();
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$env['SLIC_DOCKER_BIN']} -corbstack compose\nDOCKER_HOST=tcp://127.0.0.1:2375\n" );
-		unset( $env['SLIC_DOCKER_COMPOSE_BIN'] );
-
-		$output = $this->slicExec( 'using', $env );
-
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -corbstack ps -a ", $output, 'The listing should reach the endpoint the Compose executable names.' );
-		$this->assertStringContainsString( "  {$env['SLIC_DOCKER_BIN']} -corbstack rm -f ", $output, 'The removal should reach the endpoint the Compose executable names.' );
+		$this->assertStringContainsString( "\n  docker ps -a --filter label=com.docker.compose.project\n", $output, 'The listing should be the plain docker command.' );
+		$this->assertStringContainsString( "\n  docker rm -f <container ID> [<container ID> ...]\n", $output, 'The removal should be the plain docker command.' );
+		$this->assertStringContainsString( 'reached Docker with', $output, 'The user should be told which Docker settings 2.x used.' );
+		foreach ( array_merge( $rootSettings, $targetSettings ) as $key => $value ) {
+			$this->assertStringContainsString( "\n  {$key}={$value}\n", $output, "The {$key} 2.x used should be shown as it was configured." );
+		}
+		$this->assertDockerCalled( '/ (down|rm|stop|kill) /', 'The migration should not stop or remove any container.', false );
 	}
 
 	public function test_a_missing_2x_target_still_says_how_to_stop_the_containers(): void {
@@ -234,7 +212,7 @@ class MigrationTest extends BaseTestCase {
 		$output = $this->slicExec( 'using', $this->dockerMockLogEnv() );
 
 		$this->assertDockerCalled( '/ (down|rm) /', 'The migration should not stop or remove any container.', false );
-		$this->assertStringContainsString( "ps -a --filter label=com.docker.compose.project\n", $output, 'The user should be told how to find the 2.x containers.' );
+		$this->assertStringContainsString( "docker ps -a --filter label=com.docker.compose.project\n", $output, 'The user should be told how to find the 2.x containers.' );
 		$this->assertStringContainsString( 'Migrated existing slic configuration', $output, 'The migration itself should still succeed.' );
 	}
 
