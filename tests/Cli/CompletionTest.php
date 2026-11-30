@@ -120,6 +120,13 @@ class CompletionTest extends BaseTestCase {
 		}
 	}
 
+	public function test_an_open_quoted_word_completes(): void {
+		// Bash passes the word as typed, so a quote not yet closed is part of it.
+		foreach ( [ '"se', "'se" ] as $word ) {
+			$this->assertSame( 'set', $this->complete( [ 'slic', 'php-version', $word ], 2 ), "{$word} should complete like se." );
+		}
+	}
+
 	public function test_a_leading_quiet_flag_does_not_hide_the_command(): void {
 		$this->assertContains(
 			'list',

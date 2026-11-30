@@ -100,11 +100,15 @@ $unquote = static function ( string $word ) use ( $decoded ): string {
 	if ( $decoded ) {
 		return $word;
 	}
-	try {
-		return \StellarWP\Slic\docker_compose_prefix_argv( $word, false )[0];
-	} catch ( \InvalidArgumentException $e ) {
-		return $word;
+	// The word being typed can have an open quote, such as `"se`: close it as the user will.
+	foreach ( [ '', '"', "'" ] as $closing ) {
+		try {
+			return \StellarWP\Slic\docker_compose_prefix_argv( $word . $closing, false )[0];
+		} catch ( \InvalidArgumentException $e ) {
+		}
 	}
+
+	return $word;
 };
 
 // Drop the global flags before the current word, wherever they are, as slic.php does: -q, --stack <path> and --stack=<path>.
