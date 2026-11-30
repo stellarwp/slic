@@ -667,6 +667,14 @@ function slic_current_stack() {
 		$detected          = slic_stacks_detect_worktree( getcwd() );
 	}
 
+	// `slic interactive off` is stored in the base stack's settings, which are not loaded yet; the base has a state file, or it would not be detected.
+	if ( $detected && (
+		'0' === getenv( 'SLIC_INTERACTIVE' )
+		|| '0' === ( read_env_file( get_stack_env_file( $detected['base_stack_id'] ) )['SLIC_INTERACTIVE'] ?? null )
+	) ) {
+		$detected = null;
+	}
+
 	if ( $detected ) {
 		echo "Detected unregistered git worktree!\n";
 		echo "  Target: {$detected['target']}\n";

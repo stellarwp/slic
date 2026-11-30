@@ -158,6 +158,42 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public static function interactiveOffProvider(): array {
+		return [
+			'SLIC_INTERACTIVE=0 in .env.slic.local'  => [ true, false ],
+			'slic interactive off on the base stack' => [ false, true ],
+		];
+	}
+
+	#[DataProvider( 'interactiveOffProvider' )]
+	public function test_an_unregistered_worktree_is_not_offered_when_interactive_is_off( bool $localOff, bool $interactiveOff ): void {
+		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
+			$this->markTestSkipped( 'script is not installed.' );
+		}
+
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = dirname( $pluginDir ) . '/test-plugin-feature-x';
+		shell_exec( 'git -C ' . escapeshellarg( $pluginDir ) . ' worktree add -q ' . escapeshellarg( $worktreeDir ) . ' -b feature-x 2>&1' );
+		if ( $interactiveOff ) {
+			$this->slicExec( 'interactive off' );
+		}
+		chdir( $worktreeDir );
+		$localEnv = self::slicRoot() . '/.env.slic.local';
+		if ( $localOff ) {
+			file_put_contents( $localEnv, "SLIC_INTERACTIVE=0\n" );
+		}
+
+		try {
+			$output = $this->slicExecInTerminal( 'stack info', "n\n" );
+		} finally {
+			if ( $localOff ) {
+				unlink( $localEnv );
+			}
+		}
+
+		$this->assertStringNotContainsString( 'Detected unregistered git worktree!', $output, 'With interactive off, slic must not stop to ask.' );
+	}
+
 	public function test_worktree_add_accepts_the_yes_flag_before_the_branch(): void {
 		$this->setUpGitPluginStack();
 
