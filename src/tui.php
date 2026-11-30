@@ -211,12 +211,14 @@ function tui_read_key() {
 		$next = fread( STDIN, 1 );
 
 		if ( $next === '[' || $next === 'O' ) {
-			// ANSI escape sequence
-			$arrow = fread( STDIN, 1 );
-			if ( $arrow === false || $arrow === '' ) {
-				// Failed to read arrow key, treat as ESC
-				return [ 'type' => 'escape', 'value' => null ];
-			}
+			// ANSI escape sequence: read to its final byte, as Delete (`[3~`) or Ctrl+Up (`[1;5A`) send more than one.
+			do {
+				$arrow = fread( STDIN, 1 );
+				if ( $arrow === false || $arrow === '' ) {
+					// Failed to read arrow key, treat as ESC
+					return [ 'type' => 'escape', 'value' => null ];
+				}
+			} while ( $next === '[' && ( ord( $arrow ) < 0x40 || ord( $arrow ) > 0x7E ) );
 			switch ( $arrow ) {
 				case 'A':
 					return [ 'type' => 'arrow', 'value' => 'up' ];
@@ -227,6 +229,9 @@ function tui_read_key() {
 				case 'D':
 					return [ 'type' => 'arrow', 'value' => 'left' ];
 			}
+
+			// A key the menu does not use, such as Home or Delete.
+			return [ 'type' => 'none', 'value' => null ];
 		} elseif ( $next === false || $next === '' ) {
 			// Just ESC key pressed, no sequence following
 			return [ 'type' => 'escape', 'value' => null ];

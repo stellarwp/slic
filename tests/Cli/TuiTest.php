@@ -29,7 +29,11 @@ class TuiTest extends BaseTestCase {
 			'application right' => [ "\033OC", [ 'type' => 'arrow', 'value' => 'right' ] ],
 			'left arrow'        => [ "\033[D", [ 'type' => 'arrow', 'value' => 'left' ] ],
 			'lone escape'       => [ "\033", [ 'type' => 'escape', 'value' => null ] ],
-			'unknown sequence'  => [ "\033[Z", [ 'type' => 'escape', 'value' => null ] ],
+			'unknown sequence'  => [ "\033[Z", [ 'type' => 'none', 'value' => null ] ],
+			'delete key'        => [ "\033[3~", [ 'type' => 'none', 'value' => null ] ],
+			'home'              => [ "\033[H", [ 'type' => 'none', 'value' => null ] ],
+			'page down'         => [ "\033[6~", [ 'type' => 'none', 'value' => null ] ],
+			'ctrl-up'           => [ "\033[1;5A", [ 'type' => 'arrow', 'value' => 'up' ] ],
 			'ctrl-c'            => [ "\003", [ 'type' => 'ctrl_c', 'value' => null ] ],
 			'line feed'         => [ "\n", [ 'type' => 'enter', 'value' => null ] ],
 			'carriage return'   => [ "\r", [ 'type' => 'enter', 'value' => null ] ],
@@ -60,6 +64,7 @@ class TuiTest extends BaseTestCase {
 		return [
 			'type to filter, then Enter' => [ "sec\r", 'Using second-plugin' ],
 			'down arrow, then Enter'     => [ "-plugin\033[B\r", 'Using second-plugin' ],
+			'Delete key is ignored'      => [ "sec\033[3~\r", 'Using second-plugin' ],
 			'Escape cancels'             => [ "\033", 'Using first-plugin' ],
 			'Ctrl-C cancels'             => [ "\003", 'Using first-plugin' ],
 		];
