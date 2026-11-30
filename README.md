@@ -556,7 +556,7 @@ This creates:
 - A dedicated slic stack with format `base-stack@worktree-dir`
 - A unique XDebug port for isolated debugging
 
-The command always creates a new branch, starting from the commit the plugin's checkout is on.
+When slic creates the worktree, it branches from the commit the plugin's checkout is on.
 
 The worktree directory name follows git's convention: the plugin name followed by the branch name with slashes replaced by hyphens.
 
