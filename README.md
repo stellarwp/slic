@@ -974,9 +974,6 @@ slic completion
 
 # Display the completion script content (for inspection or manual setup)
 slic completion show [bash|zsh|fish]
-
-# Clear the completion cache (useful if completions seem stale)
-slic completion cache-clear
 ```
 
 #### How It Works
@@ -984,13 +981,7 @@ slic completion cache-clear
 The completion system uses a two-layer architecture:
 
 1. **Shell scripts** (bash/zsh/fish) - Thin wrappers that capture the command line context
-2. **PHP backend** - Generates completions dynamically based on your slic configuration
-
-Completions are cached for performance:
-- Commands list: 24 hours
-- Targets: 5 minutes
-- Git branches: 2 minutes
-- Stack paths: 1 minute
+2. **PHP backend** - Generates completions dynamically based on your slic configuration, on every Tab press, so new plugins, branches and stacks complete at once
 
 ### Making composer installs faster
 

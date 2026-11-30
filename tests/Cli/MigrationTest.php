@@ -197,7 +197,7 @@ class MigrationTest extends BaseTestCase {
 
 		// The operating system stops slic once it writes past 4 blocks, partway through copying the backup.
 		$env = '';
-		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0', 'SLIC_CACHE_DIR' => $this->createTempDir() ] + $this->dockerMockEnv() as $key => $value ) {
+		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0' ] + $this->dockerMockEnv() as $key => $value ) {
 			$env .= $key . '=' . escapeshellarg( $value ) . ' ';
 		}
 		shell_exec( 'ulimit -f 4; ' . $env . 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' stack list </dev/null >/dev/null 2>&1' );
@@ -345,7 +345,7 @@ class MigrationTest extends BaseTestCase {
 	}
 
 	public function test_completing_a_command_does_not_migrate(): void {
-		$env     = $this->dockerMockLogEnv() + [ 'SLIC_CACHE_DIR' => $this->createTempDir() ];
+		$env     = $this->dockerMockLogEnv();
 		$command = '';
 		foreach ( $env as $key => $value ) {
 			$command .= $key . '=' . escapeshellarg( $value ) . ' ';

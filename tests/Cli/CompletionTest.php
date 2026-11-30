@@ -5,13 +5,6 @@ namespace StellarWP\Slic\Test\Cli;
 
 class CompletionTest extends BaseTestCase {
 
-	private string $cacheDir;
-
-	public function setUp(): void {
-		parent::setUp();
-		$this->cacheDir = sys_get_temp_dir() . '/slic-completion-cache-' . uniqid( '', true );
-	}
-
 	public function test_worktree_branches_come_from_the_target_repository(): void {
 		$this->setUpGitTargetStackWithBranch( 'only-in-target' );
 
@@ -79,45 +72,15 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
-	public function test_commands_left_in_the_cache_by_an_older_slic_do_not_hide_the_current_ones(): void {
-		mkdir( $this->cacheDir . '/completions', 0777, true );
-		file_put_contents(
-			$this->cacheDir . '/completions/commands.json',
-			json_encode( [ 'created_at' => time(), 'ttl' => 86400, 'data' => [ 'old-command' ] ] )
-		);
+	public function test_a_newly_created_plugin_completes_at_once(): void {
+		$pluginsDir = $this->setUpPluginsDir( 'test-plugin' );
+		$this->complete( [ 'slic', 'use', '' ], 2 );
+		mkdir( $pluginsDir . '/new-plugin' );
 
 		$this->assertContains(
-			'worktree',
-			explode( "\n", $this->complete( [ 'slic', '' ], 1 ) ),
-			'Command completions should list the commands of this slic version.'
-		);
-	}
-
-	public function test_an_empty_cache_file_is_a_cache_miss(): void {
-		$this->setUpPluginsDir( 'test-plugin' );
-		mkdir( $this->cacheDir . '/completions', 0777, true );
-		// An interrupted cache write leaves a zero-byte file behind.
-		// The key UseCompleter caches targets under: the working directory, the --stack option (none) and SLIC_STACK.
-		touch( $this->cacheDir . '/completions/targets-' . md5( implode( "\n", [ getcwd(), '', getenv( 'SLIC_STACK' ) ] ) ) . '.json' );
-
-		$this->assertContains(
-			'test-plugin',
+			'new-plugin',
 			explode( "\n", $this->complete( [ 'slic', 'use', '' ], 2 ) ),
-			'An empty cache file should be ignored, not break completion.'
-		);
-	}
-
-	public function test_use_completes_when_the_cache_dir_cannot_be_created(): void {
-		$this->setUpPluginsDir( 'test-plugin' );
-		$file = $this->createTempDir() . '/a-file';
-		touch( $file );
-		// A directory cannot be created inside a regular file.
-		$this->cacheDir = $file . '/cache';
-
-		$this->assertContains(
-			'test-plugin',
-			explode( "\n", $this->complete( [ 'slic', 'use', '' ], 2 ) ),
-			'Completion should work without a usable cache directory.'
+			'A plugin created after a completion should complete right away.'
 		);
 	}
 
@@ -210,16 +173,15 @@ class CompletionTest extends BaseTestCase {
 		}
 	}
 
-	public function test_the_stack_env_var_selects_the_cached_targets(): void {
-		$firstStack  = realpath( $this->setUpPluginsDir( 'first-plugin' ) );
+	public function test_the_stack_env_var_selects_the_stack_to_complete_from(): void {
+		$this->setUpPluginsDir( 'first-plugin' );
 		$secondStack = realpath( $this->setUpPluginsDir( 'second-plugin' ) );
 		chdir( $this->createTempDir() );
 
-		$this->complete( [ 'slic', 'use', '' ], 2, [ 'SLIC_STACK' => $firstStack ] );
 		$completions = explode( "\n", $this->complete( [ 'slic', 'use', '' ], 2, [ 'SLIC_STACK' => $secondStack ] ) );
 
 		$this->assertContains( 'second-plugin', $completions, 'SLIC_STACK should select the stack to complete from.' );
-		$this->assertNotContains( 'first-plugin', $completions, 'Another stack\'s cached targets should not complete.' );
+		$this->assertNotContains( 'first-plugin', $completions, 'Another stack\'s targets should not complete.' );
 	}
 
 	public function test_bash_does_not_run_commands_found_in_candidates(): void {
@@ -446,22 +408,6 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
-	public function test_completion_cache_clear(): void {
-		$output = $this->slicExec( 'completion cache-clear' );
-
-		$this->assertStringContainsString(
-			'Clearing completion cache',
-			$output,
-			'The output should mention clearing the cache.'
-		);
-
-		$this->assertMatchesRegularExpression(
-			'/Cleared \d+ cached completion file/',
-			$output,
-			'The output should confirm how many cached files were cleared.'
-		);
-	}
-
 	public function test_completion_no_args_shows_instructions(): void {
 		// Use a clean HOME so is_installed() returns false, ensuring install instructions are shown.
 		$tempHome = $this->createTempDir();
@@ -615,7 +561,6 @@ class CompletionTest extends BaseTestCase {
 		}
 
 		$command = 'PATH=' . escapeshellarg( $binDir . ':' . getenv( 'PATH' ) )
-		           . ' SLIC_CACHE_DIR=' . escapeshellarg( $this->cacheDir )
 		           . ' ' . $shell . ' -c ' . escapeshellarg( $script );
 
 		return (string) shell_exec( $command . ' 2>&1' );
@@ -632,11 +577,11 @@ class CompletionTest extends BaseTestCase {
 	 * @return string The completion script output.
 	 */
 	private function complete( array $words, int $cword, array $env = [], array $flags = [] ): string {
-		$command = 'SLIC_CACHE_DIR=' . escapeshellarg( $this->cacheDir );
+		$command = '';
 		foreach ( $env as $key => $value ) {
-			$command .= ' ' . $key . '=' . escapeshellarg( $value );
+			$command .= $key . '=' . escapeshellarg( $value ) . ' ';
 		}
-		$command .= ' php ' . escapeshellarg( self::slicRoot() . '/src/completions/complete.php' )
+		$command .= 'php ' . escapeshellarg( self::slicRoot() . '/src/completions/complete.php' )
 		           . ( $flags ? ' ' . implode( ' ', $flags ) : '' )
 		           . ' --words=' . escapeshellarg( implode( "\n", $words ) )
 		           . ' --cword=' . $cword;

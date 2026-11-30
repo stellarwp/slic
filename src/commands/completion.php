@@ -13,12 +13,12 @@ if ( $is_help ) {
 	$help = <<< HELP
 	SUMMARY:
 
-		Manages shell completion for {$cli_name}. Supports installation, display, and cache management
+		Manages shell completion for {$cli_name}. Supports installation and display
 		for bash, zsh, and fish shells.
 
 	USAGE:
 
-		<yellow>{$cli_name} completion [install|show|cache-clear] [bash|zsh|fish]</yellow>
+		<yellow>{$cli_name} completion [install|show] [bash|zsh|fish]</yellow>
 
 	SUBCOMMANDS:
 
@@ -35,9 +35,6 @@ if ( $is_help ) {
 		<light_cyan>show [bash|zsh|fish]</light_cyan>
 		Outputs the shell completion script content for manual installation.
 
-		<light_cyan>cache-clear</light_cyan>
-		Clears the completion cache directory (~/.slic/cache/completions/).
-
 	EXAMPLES:
 
 		<light_cyan>{$cli_name} completion</light_cyan>
@@ -51,9 +48,6 @@ if ( $is_help ) {
 
 		<light_cyan>{$cli_name} completion show zsh</light_cyan>
 		Displays the zsh completion script.
-
-		<light_cyan>{$cli_name} completion cache-clear</light_cyan>
-		Clears the completion cache.
 	HELP;
 
 	echo colorize( $help );
@@ -261,7 +255,7 @@ function install_completions( $shell ) {
 	// Check if already installed
 	if ( is_installed( $shell ) ) {
 		echo colorize( "<yellow>Completions for {$shell} appear to be already installed.</yellow>" . PHP_EOL );
-		echo colorize( "If they're not working, try running <light_cyan>{$GLOBALS['cli_name']} completion cache-clear</light_cyan>" . PHP_EOL );
+		echo colorize( "If they're not working, reload your shell configuration." . PHP_EOL );
 		return;
 	}
 
@@ -424,52 +418,7 @@ function show_completion_script( $shell ) {
 	echo file_get_contents( $script_path );
 }
 
-/**
- * Clears the completion cache.
- */
-function clear_completion_cache() {
-	// Use the same cache path logic as CompletionCache.php
-	$base_dir = getenv( 'SLIC_CACHE_DIR' );
-	if ( false === $base_dir || empty( $base_dir ) ) {
-		$home = getenv( 'HOME' );
-		if ( empty( $home ) ) {
-			echo colorize( "<red>Error: HOME environment variable not set.</red>" . PHP_EOL );
-			exit( 1 );
-		}
-		$base_dir = $home . '/.slic/cache';
-	}
-	$cache_dir = $base_dir . '/completions';
-
-	if ( ! is_dir( $cache_dir ) ) {
-		echo colorize( "<yellow>Completion cache directory does not exist.</yellow>" . PHP_EOL );
-		echo colorize( "Cache dir: {$cache_dir}" . PHP_EOL );
-		return;
-	}
-
-	echo colorize( "Clearing completion cache at: <light_cyan>{$cache_dir}</light_cyan>" . PHP_EOL );
-
-	// Remove all files in the cache directory
-	$files = glob( $cache_dir . '/*' );
-	$count = 0;
-
-	if ( ! empty( $files ) ) {
-		foreach ( $files as $file ) {
-			if ( is_file( $file ) ) {
-				unlink( $file );
-				$count++;
-			}
-		}
-	}
-
-	echo colorize( "<green>✓ Cleared {$count} cached completion file(s).</green>" . PHP_EOL );
-}
-
 // Main command logic
-if ( $subcommand === 'cache-clear' ) {
-	clear_completion_cache();
-	return;
-}
-
 if ( $subcommand === 'show' ) {
 	$shell = $shell_arg;
 
@@ -534,9 +483,7 @@ echo colorize( "Detected shell: <yellow>{$shell}</yellow>" . PHP_EOL );
 
 if ( is_installed( $shell ) ) {
 	echo colorize( PHP_EOL . "<green>✓ Completions for {$shell} are already installed!</green>" . PHP_EOL );
-	echo colorize( PHP_EOL . "If completions are not working, try:" . PHP_EOL );
-	echo colorize( "  1. <light_cyan>{$cli_name} completion cache-clear</light_cyan> - Clear the completion cache" . PHP_EOL );
-	echo colorize( "  2. Reload your shell configuration" . PHP_EOL );
+	echo colorize( PHP_EOL . "If completions are not working, reload your shell configuration." . PHP_EOL );
 } else {
 	show_install_instructions( $shell );
 	echo colorize( PHP_EOL . "Or run <light_cyan>{$cli_name} completion install</light_cyan> to install automatically." . PHP_EOL );

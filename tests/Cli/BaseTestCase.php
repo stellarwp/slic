@@ -18,7 +18,6 @@ abstract class BaseTestCase extends TestCase {
 	private static string $dockerMockBin = '';
 	private static string $gitMockDir = '';
 	private static string $slicRoot = '';
-	private string $slicCacheDir = '';
 	private string $dockerMockLog = '';
 
 	/**
@@ -86,8 +85,6 @@ abstract class BaseTestCase extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 		$this->initialDir = getcwd();
-		$this->slicCacheDir = sys_get_temp_dir() . '/slic-test-cache-' . uniqid( '', true );
-		mkdir( $this->slicCacheDir . '/completions', 0777, true );
 	}
 
 	public function tearDown(): void {
@@ -100,11 +97,6 @@ abstract class BaseTestCase extends TestCase {
 				'stack stop ' . escapeshellarg( $stackId ),
 				$this->dockerMockEnv()
 			);
-		}
-
-		// Remove the temporary cache directory.
-		if ( $this->slicCacheDir !== '' && is_dir( $this->slicCacheDir ) ) {
-			$this->removeDirectory( $this->slicCacheDir );
 		}
 
 		// Remove any temporary directories created during the test.
@@ -136,10 +128,6 @@ abstract class BaseTestCase extends TestCase {
 		$env['SLIC_INTERACTIVE'] = $stdin !== null ? '1' : '0';
 		// Tests must not need, or change, the developer's Docker: a test that needs the real client asks for realDockerComposeEnv().
 		$env += $this->dockerMockEnv();
-		// Use a temporary cache directory to avoid polluting the real cache.
-		if ( ! isset( $env['SLIC_CACHE_DIR'] ) && $this->slicCacheDir !== '' ) {
-			$env['SLIC_CACHE_DIR'] = $this->slicCacheDir;
-		}
 		// The git commands slic runs, such as a merge, must not depend on the host git identity: CI runners have none.
 		$env += [
 			'GIT_AUTHOR_NAME'     => 'slic',

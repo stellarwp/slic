@@ -38,7 +38,6 @@ ob_start( static function () {
 } );
 
 // Load required files
-require_once __DIR__ . '/CompletionCache.php';
 require_once __DIR__ . '/completers/CommandCompleter.php';
 require_once __DIR__ . '/completers/UseCompleter.php';
 require_once __DIR__ . '/completers/StackCompleter.php';
@@ -156,7 +155,7 @@ if ( $completing_stack_option ) {
 	// Use command-specific completers
 	switch ( $command ) {
 		case 'use':
-			$completer = new UseCompleter( new CompletionCache() );
+			$completer = new UseCompleter();
 			$completions = $completer->get_completions();
 			break;
 
