@@ -70,6 +70,11 @@ setup_plugin_tests( $plugin );
 
 // No building happens without first prompting; therefore, CLI needs to explicitly run its commands separately.
 if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
+	// A fresh install has no stack to switch the target in: set one up, as `use` does.
+	if ( 0 === slic_stacks_count() ) {
+		slic_create_first_stack( $cli_name );
+	}
+
 	$current_target = slic_target();
 
 	if ( $current_target !== $plugin ) {

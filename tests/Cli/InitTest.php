@@ -25,6 +25,24 @@ class InitTest extends BaseTestCase {
 		);
 	}
 
+	public function test_init_on_a_fresh_install_finishes(): void {
+		$pluginsDir = self::slicRoot() . '/_plugins';
+		mkdir( $pluginsDir . '/alpha', 0777, true );
+		file_put_contents( $pluginsDir . '/alpha/plugin.php', "/**\n* Plugin Name: Alpha\n*/" );
+		$this->createdStackIds[] = realpath( $pluginsDir );
+		chdir( self::slicRoot() );
+
+		try {
+			$output = $this->slicExec( 'init alpha; echo "exit=$?"', $this->gitMockEnv() );
+		} finally {
+			exec( 'rm -rf ' . escapeshellarg( $pluginsDir . '/alpha' ) );
+		}
+
+		$this->assertStringNotContainsString( 'No slic stack found', $output, 'A fresh install should not need `slic here` to init.' );
+		$this->assertStringContainsString( 'Finished initializing alpha', $output );
+		$this->assertStringContainsString( 'exit=0', $output );
+	}
+
 	public function test_init_nonexistent_plugin_shows_error(): void {
 		$this->setUpPluginsDir();
 

@@ -68,31 +68,7 @@ if ( $target === false && tui_is_tty() ) {
 
 // A fresh install has no stack: set one up for the plugins directory slic is configured with, as slic 2.x needed no `here`.
 if ( 0 === slic_stacks_count() ) {
-	$stack_id = ( static function ( $cli_name ) {
-		$is_help    = false;
-		$subcommand = 'here';
-		// Not `here reset`: it stops the current stack, and another slic may have registered one since the check.
-		$args       = args( [ '...' ], [], 0 );
-		$cwd = getcwd();
-		// The configured directory, not a target's override, resolved and created as setup_slic_env() does; empty when it cannot be.
-		$plugins_dir = ensure_dir( getenv( 'SLIC_BASE_PLUGINS_DIR' ) ?: root( '_plugins' ) );
-		// ensure_dir() returns a regular file's path too: `here` must not register the working directory instead.
-		if ( ! $plugins_dir || ! is_dir( $plugins_dir ) || ! chdir( $plugins_dir ) ) {
-			echo magenta( 'The plugins directory ' . getenv( 'SLIC_BASE_PLUGINS_DIR' ) . ', set in SLIC_PLUGINS_DIR, does not exist.' . PHP_EOL );
-			exit( 1 );
-		}
-		// Its advice to run `slic use` is noise here; an error still prints, as PHP flushes the buffer on exit.
-		ob_start();
-		include __DIR__ . '/here.php';
-		ob_end_clean();
-		chdir( $cwd );
-
-		return $stack_id ?? null;
-	} )( $cli_name );
-	echo light_cyan( "Created the stack: {$stack_id}" . PHP_EOL );
-	// Pin it, as --stack does: since the check, another slic may have registered a stack the working directory resolves to.
-	global $SLIC_STACK_OVERRIDE;
-	$SLIC_STACK_OVERRIDE = $stack_id;
+	$stack_id = slic_create_first_stack( $cli_name );
 }
 
 // Determine which stack to use
