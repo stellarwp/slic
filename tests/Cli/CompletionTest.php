@@ -510,6 +510,16 @@ class CompletionTest extends BaseTestCase {
 		$this->assertStringContainsString( '# slic completions', file_get_contents( $tempHome . '/' . $rcFile ) );
 	}
 
+	public function test_completion_install_bash_without_rc_files_writes_bashrc(): void {
+		$tempHome = $this->createTempDir();
+
+		$this->slicExec( 'completion install bash', [ 'HOME' => $tempHome ], "yes\n" );
+
+		// A new ~/.bash_profile would stop login shells from reading ~/.profile.
+		$this->assertFileDoesNotExist( $tempHome . '/.bash_profile' );
+		$this->assertStringContainsString( '# slic completions', (string) @file_get_contents( $tempHome . '/.bashrc' ) );
+	}
+
 	public static function rcShellProvider(): array {
 		return [
 			'bash' => [ 'bash', '.bashrc' ],

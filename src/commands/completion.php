@@ -278,7 +278,8 @@ function install_completions( $shell ) {
 
 	switch ( $shell ) {
 		case 'bash':
-			$target_file = file_exists( "$home/.bashrc" ) ? "$home/.bashrc" : "$home/.bash_profile";
+			// A new ~/.bash_profile would stop login shells from reading ~/.profile, so only an existing one is used.
+			$target_file = ! file_exists( "$home/.bashrc" ) && file_exists( "$home/.bash_profile" ) ? "$home/.bash_profile" : "$home/.bashrc";
 			echo colorize( "This will add completion source code to: <light_cyan>{$target_file}</light_cyan>" . PHP_EOL );
 			break;
 		case 'zsh':
