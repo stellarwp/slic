@@ -49,30 +49,41 @@ function slic_stacks_list() {
  */
 function slic_stacks_register($stack_id, array $state) {
 	return slic_stacks_with_lock(function() use ($stack_id, $state) {
-		$stacks = slic_stacks_list();
-
-		// Validate base stack exists for worktrees
-		if (!empty($state['is_worktree']) && !empty($state['base_stack_id'])) {
-			if (!isset($stacks[$state['base_stack_id']])) {
-				echo "Error: Base stack not found: {$state['base_stack_id']}\n";
-				return false;
-			}
-		}
-
-		// Allocate XDebug port if not provided (CRITICAL: inside lock)
-		if (!isset($state['xdebug_port'])) {
-			$state['xdebug_port'] = slic_stacks_xdebug_port($stack_id);
-		}
-
-		$state['xdebug_key'] = slic_stacks_xdebug_server_name($stack_id);
-
-		$stacks[$stack_id] = array_merge([
-			'created_at' => date('c'),
-			'status' => 'created',
-		], $state);
-
-		return slic_stacks_write_registry($stacks);
+		return slic_stacks_register_locked($stack_id, $state);
 	});
+}
+
+/**
+ * Registers a new stack in the registry; the caller must hold the registry lock, as `slic_stacks_with_lock()` gives it.
+ *
+ * @param string $stack_id The stack identifier (full directory path).
+ * @param array $state The stack state data.
+ * @return bool True on success, false on failure.
+ */
+function slic_stacks_register_locked($stack_id, array $state) {
+	$stacks = slic_stacks_list();
+
+	// Validate base stack exists for worktrees
+	if (!empty($state['is_worktree']) && !empty($state['base_stack_id'])) {
+		if (!isset($stacks[$state['base_stack_id']])) {
+			echo "Error: Base stack not found: {$state['base_stack_id']}\n";
+			return false;
+		}
+	}
+
+	// Allocate XDebug port if not provided (CRITICAL: inside lock)
+	if (!isset($state['xdebug_port'])) {
+		$state['xdebug_port'] = slic_stacks_xdebug_port($stack_id);
+	}
+
+	$state['xdebug_key'] = slic_stacks_xdebug_server_name($stack_id);
+
+	$stacks[$stack_id] = array_merge([
+		'created_at' => date('c'),
+		'status' => 'created',
+	], $state);
+
+	return slic_stacks_write_registry($stacks);
 }
 
 /**
@@ -942,49 +953,64 @@ function slic_stacks_migrate_legacy() {
 		return false;
 	}
 
-	// Load legacy environment file
 	require_once __DIR__ . '/utils.php';
-	$legacy_env = read_env_file( $legacy_run_file );
-
-	// The stack ID is the directory `slic here` ran in; older files only have the plugins directory.
-	$stack_id = ( $legacy_env['SLIC_HERE_DIR'] ?? '' ) ?: ( $legacy_env['SLIC_PLUGINS_DIR'] ?? '' ) ?: $root_dir . '/_plugins';
-
-	// Create stack state
-	$stack_state = [
-		'stack_id'     => $stack_id,
-		'project_name' => slic_stacks_get_project_name( $stack_id ),
-		'state_file'   => basename( slic_stacks_get_state_file( $stack_id ) ),
-		'xdebug_port'  => slic_stacks_xdebug_port( $stack_id ),
-		'xdebug_key'   => slic_stacks_xdebug_server_name( $stack_id ),
-		// Ports are Docker-assigned and read from Docker once the stack is running.
-		'ports'        => null,
-		'target'       => $legacy_env['SLIC_CURRENT_PROJECT'] ?? null,
-		'created_at'   => date( 'c' ),
-		'status'       => 'migrated',
-	];
+	$backup_file = $legacy_run_file . '.backup';
 
 	/*
-	 * Any registry marks the migration done, so the stack is registered last, and a step that fails stops this command
-	 * before it can register another stack: the next run retries. write_env_file() exits when it cannot write.
+	 * Any registry marks the migration done, so every step runs under the registry lock, which throws before anything
+	 * changed if it cannot be had, and the stack is registered last. A step that fails stops this command before it can
+	 * register another stack, so the next run retries. write_env_file() exits when it cannot write.
 	 */
-	if ( ! @copy( $legacy_run_file, $legacy_run_file . '.backup' ) ) {
-		echo magenta( "Could not back up .env.slic.run to .env.slic.run.backup. Fix that and run slic again to migrate it." . PHP_EOL );
-		exit( 1 );
-	}
+	$migrated = slic_stacks_with_lock( static function () use ( $root_dir, $legacy_run_file, $backup_file, $registry_file ) {
+		// Another slic process can have migrated while this one waited for the lock.
+		if ( file_exists( $registry_file ) ) {
+			return null;
+		}
 
-	// The settings `debug` and `composer set-version` write to .env.slic.run for all stacks stay there.
-	$global_env = array_intersect_key( $legacy_env, array_flip( [ 'CLI_VERBOSITY', 'SLIC_COMPOSER_VERSION' ] ) );
-	$state_file = slic_stacks_get_state_file( $stack_id );
-	write_env_file( $state_file, array_diff_key( $legacy_env, $global_env ) );
-	write_env_file( $legacy_run_file, $global_env );
+		// slic 2.x writes no backup: one is the 2.x settings of an earlier attempt that stopped after rewriting .env.slic.run.
+		if ( ! is_file( $backup_file ) && ! @copy( $legacy_run_file, $backup_file ) ) {
+			echo magenta( "Could not back up .env.slic.run to .env.slic.run.backup. Fix that and run slic again to migrate it." . PHP_EOL );
+			exit( 1 );
+		}
+		$legacy_env = read_env_file( $backup_file );
 
-	if ( ! slic_stacks_register( $stack_id, $stack_state ) ) {
-		// Put the 2.x settings back for the next run to migrate.
-		@copy( $legacy_run_file . '.backup', $legacy_run_file );
-		@unlink( $state_file );
-		echo magenta( "Could not register the migrated stack. Run slic again to migrate .env.slic.run." . PHP_EOL );
-		exit( 1 );
+		// The stack ID is the directory `slic here` ran in; older files only have the plugins directory.
+		$stack_id = ( $legacy_env['SLIC_HERE_DIR'] ?? '' ) ?: ( $legacy_env['SLIC_PLUGINS_DIR'] ?? '' ) ?: $root_dir . '/_plugins';
+
+		$stack_state = [
+			'stack_id'     => $stack_id,
+			'project_name' => slic_stacks_get_project_name( $stack_id ),
+			'state_file'   => basename( slic_stacks_get_state_file( $stack_id ) ),
+			'xdebug_port'  => slic_stacks_xdebug_port( $stack_id ),
+			'xdebug_key'   => slic_stacks_xdebug_server_name( $stack_id ),
+			// Ports are Docker-assigned and read from Docker once the stack is running.
+			'ports'        => null,
+			'target'       => $legacy_env['SLIC_CURRENT_PROJECT'] ?? null,
+			'created_at'   => date( 'c' ),
+			'status'       => 'migrated',
+		];
+
+		// The settings `debug` and `composer set-version` write to .env.slic.run for all stacks stay there.
+		$global_keys = array_flip( [ 'CLI_VERBOSITY', 'SLIC_COMPOSER_VERSION' ] );
+		$state_file  = slic_stacks_get_state_file( $stack_id );
+		write_env_file( $state_file, array_diff_key( $legacy_env, $global_keys ) );
+		write_env_file( $legacy_run_file, array_intersect_key( read_env_file( $legacy_run_file ), $global_keys ) );
+
+		if ( ! slic_stacks_register_locked( $stack_id, $stack_state ) ) {
+			// Put the 2.x settings back for the next run to migrate.
+			@copy( $backup_file, $legacy_run_file );
+			@unlink( $state_file );
+			echo magenta( "Could not register the migrated stack. Run slic again to migrate .env.slic.run." . PHP_EOL );
+			exit( 1 );
+		}
+
+		return [ $legacy_env, $stack_id ];
+	} );
+
+	if ( null === $migrated ) {
+		return false;
 	}
+	[ $legacy_env, $stack_id ] = $migrated;
 
 	echo colorize( PHP_EOL . "<yellow>✓ Migrated existing slic configuration to multi-stack format.</yellow>" . PHP_EOL );
 	echo colorize( "Your previous configuration has been backed up to .env.slic.run.backup" . PHP_EOL . PHP_EOL );

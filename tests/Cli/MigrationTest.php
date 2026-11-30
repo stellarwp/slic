@@ -164,6 +164,28 @@ class MigrationTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_migration_that_cannot_lock_the_registry_keeps_the_2x_settings_for_the_retry(): void {
+		// Another slic process holds the registry lock past slic's five-second wait.
+		$lock = fopen( self::slicRoot() . '/.env.slic.stacks.lock', 'c' );
+		flock( $lock, LOCK_EX );
+		$first = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+		flock( $lock, LOCK_UN );
+		fclose( $lock );
+
+		$this->assertStringNotContainsString( 'Migrated existing slic configuration', $first, 'A migration that could not lock the registry should not report success.' );
+
+		$second = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Migrated existing slic configuration', $second, 'The next run should migrate once the lock is free.' );
+		$this->assertStringContainsString( "  {$this->pluginsDir}", $second, 'The next run should register the 2.x stack.' );
+		$this->assertStringNotContainsString( '/_plugins', $second, 'The next run should not register the default plugins directory.' );
+		$this->assertStringContainsString(
+			'SLIC_CURRENT_PROJECT=test-plugin',
+			(string) file_get_contents( self::slicRoot() . '/.env.slic.run.backup' ),
+			'The backup should keep the 2.x settings.'
+		);
+	}
+
 	public function test_a_migration_that_cannot_rewrite_the_2x_file_registers_nothing_and_retries(): void {
 		$runFile = self::slicRoot() . '/.env.slic.run';
 		chmod( $runFile, 0444 );
