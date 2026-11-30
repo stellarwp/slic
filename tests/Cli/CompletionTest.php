@@ -499,6 +499,17 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	#[DataProvider( 'rcShellProvider' )]
+	public function test_completion_install_is_not_skipped_by_an_unrelated_completions_line( string $shell, string $rcFile ): void {
+		$tempHome = $this->createTempDir();
+		file_put_contents( $tempHome . '/' . $rcFile, "fpath=(~/.zsh/completions/{$shell} \$fpath)\nsource ~/_slicer.sh\n" );
+
+		$output = $this->slicExec( "completion install {$shell}", [ 'HOME' => $tempHome, 'ZDOTDIR' => '' ], "yes\n" );
+
+		$this->assertStringContainsString( 'completions installed successfully', $output );
+		$this->assertStringContainsString( '# slic completions', file_get_contents( $tempHome . '/' . $rcFile ) );
+	}
+
 	public static function rcShellProvider(): array {
 		return [
 			'bash' => [ 'bash', '.bashrc' ],

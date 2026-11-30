@@ -210,7 +210,7 @@ function is_installed( $shell ) {
 			foreach ( $files as $file ) {
 				if ( file_exists( $file ) ) {
 					$content = file_get_contents( $file );
-					if ( strpos( $content, 'slic.bash' ) !== false || strpos( $content, 'completions/bash' ) !== false ) {
+					if ( strpos( $content, '# slic completions' ) !== false || strpos( $content, 'slic.bash' ) !== false ) {
 						return true;
 					}
 				}
@@ -221,7 +221,7 @@ function is_installed( $shell ) {
 			$file = "$home/.zshrc";
 			if ( file_exists( $file ) ) {
 				$content = file_get_contents( $file );
-				return strpos( $content, '_slic' ) !== false || strpos( $content, 'completions/zsh' ) !== false;
+				return strpos( $content, '# slic completions' ) !== false || strpos( $content, 'completions/zsh/_slic' ) !== false;
 			}
 			return false;
 
