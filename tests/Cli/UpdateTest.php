@@ -56,4 +56,33 @@ class UpdateTest extends BaseTestCase {
 			'Updating should keep the stack settings.'
 		);
 	}
+
+	public function test_a_fresh_install_does_not_ask_for_an_update(): void {
+		$rootFiles = [ '.env.slic.stacks', '.env.slic.run', '.build-version' ];
+		$saved     = [];
+		foreach ( $rootFiles as $file ) {
+			$path           = self::slicRoot() . '/' . $file;
+			$saved[ $path ] = is_file( $path ) ? file_get_contents( $path ) : null;
+			if ( is_file( $path ) ) {
+				unlink( $path );
+			}
+		}
+
+		try {
+			$this->setUpPluginsDir();
+			$output       = $this->slicExec( 'using', $this->dockerMockEnv() );
+			$buildVersion = (string) @file_get_contents( self::slicRoot() . '/.build-version' );
+		} finally {
+			foreach ( $saved as $path => $contents ) {
+				if ( null !== $contents ) {
+					file_put_contents( $path, $contents );
+				} elseif ( is_file( $path ) ) {
+					unlink( $path );
+				}
+			}
+		}
+
+		$this->assertStringNotContainsString( 'not up to date', $output, 'A fresh install has nothing to update.' );
+		$this->assertMatchesRegularExpression( '/^\d+\.\d+\.\d+/', $buildVersion, 'The first stack should record the CLI version as built.' );
+	}
 }

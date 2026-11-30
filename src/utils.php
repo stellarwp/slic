@@ -365,10 +365,12 @@ function write_env_file( $file, array $lines = [], $update = false ) {
 		return "{$key}={$value}";
 	}, array_keys( $new_lines ), $new_lines ) );
 
-	// If this is the first time creating the .env.slic.run file, assume this is the first run and place the CLI version in `.build-version`.
-	if ( '.env.slic.run' === basename( $file ) && ! is_file( $file ) ) {
+	// The first run file, global or a stack's, marks the first run: record the CLI version, but never over a 2.x build's.
+	if ( 0 === strpos( basename( $file ), '.env.slic.run' ) && ! is_file( $file ) && ! is_file( SLIC_ROOT_DIR . '/.build-version' ) ) {
 		write_build_version();
+	}
 
+	if ( '.env.slic.run' === basename( $file ) && ! is_file( $file ) ) {
 		// A run file this version creates is not a 2.x one: a stack registry, even an empty one, keeps it from being migrated.
 		require_once __DIR__ . '/stacks.php';
 		$has_registry = slic_stacks_with_lock( static function () {
