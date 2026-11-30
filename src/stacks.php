@@ -406,6 +406,12 @@ function slic_stacks_resolve_from_path($path) {
 		if (isset($stacks[$path])) {
 			return $path;
 		}
+		// IDs are stored with a real base path, so a relative one, as `./@feature` or `../plugins@feature`, is normalised first.
+		$at        = strrpos($path, '@');
+		$real_base = realpath(substr($path, 0, $at));
+		if ($real_base !== false && isset($stacks[$real_base . substr($path, $at)])) {
+			return $real_base . substr($path, $at);
+		}
 		// Not a registered stack ID and not an existing path whose name contains @, treat as invalid
 		if (!file_exists($path)) {
 			return null;
