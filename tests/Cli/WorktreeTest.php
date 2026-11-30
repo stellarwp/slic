@@ -45,19 +45,24 @@ class WorktreeTest extends BaseTestCase {
 		$stackId   = realpath( dirname( $pluginDir ) ) . '@test-plugin-feature-x';
 		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
 
-		chdir( dirname( $pluginDir ) );
-		$this->assertStringContainsString(
-			'Stack ID: ' . $stackId,
-			$this->slicExec( '--stack ./@test-plugin-feature-x stack info', $this->dockerMockEnv() ),
-			'A worktree stack ID relative to the current directory should select the worktree stack.'
-		);
+		try {
+			chdir( dirname( $pluginDir ) );
+			$this->assertStringContainsString(
+				'Stack ID: ' . $stackId,
+				$this->slicExec( '--stack ./@test-plugin-feature-x stack info', $this->dockerMockEnv() ),
+				'A worktree stack ID relative to the current directory should select the worktree stack.'
+			);
 
-		chdir( $pluginDir );
-		$this->assertStringContainsString(
-			'Stack ID: ' . $stackId,
-			$this->slicExec( 'stack info ' . escapeshellarg( '../../' . basename( dirname( $pluginDir ) ) . '@test-plugin-feature-x' ), $this->dockerMockEnv() ),
-			'A worktree stack ID with .. should name the same worktree stack.'
-		);
+			chdir( $pluginDir );
+			$this->assertStringContainsString(
+				'Stack ID: ' . $stackId,
+				$this->slicExec( 'stack info ' . escapeshellarg( '../../' . basename( dirname( $pluginDir ) ) . '@test-plugin-feature-x' ), $this->dockerMockEnv() ),
+				'A worktree stack ID with .. should name the same worktree stack.'
+			);
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
 	}
 
 	public function test_worktree_add_accepts_a_branch_name_with_dots(): void {
