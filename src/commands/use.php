@@ -66,22 +66,28 @@ if ( $target === false && tui_is_tty() ) {
 	}
 }
 
-// A fresh install has no stack: set up the default _plugins one, as `slic here reset` does, as slic 2.x needed no `here`.
+// A fresh install has no stack: set up the default _plugins one, as slic 2.x needed no `here`.
 if ( 0 === slic_stacks_count() ) {
-	( static function ( $cli_name ) {
+	$stack_id = ( static function ( $cli_name ) {
 		$is_help    = false;
 		$subcommand = 'here';
-		$args       = args( [ '...' ], [ 'reset' ], 0 );
+		$args       = args( [ '...' ], [], 0 );
+		// Not `here reset`: it stops the current stack, and another slic may have registered one since the check.
+		$cwd = getcwd();
+		chdir( ensure_dir( SLIC_ROOT_DIR . '/_plugins' ) );
 		// Its advice to run `slic use` is noise here; an error still prints, as PHP flushes the buffer on exit.
 		ob_start();
 		include __DIR__ . '/here.php';
 		ob_end_clean();
+		chdir( $cwd );
+
+		return $stack_id ?? null;
 	} )( $cli_name );
-	echo light_cyan( 'Created the default stack: ' . slic_current_stack() . PHP_EOL );
+	echo light_cyan( "Created the default stack: {$stack_id}" . PHP_EOL );
 }
 
 // Determine which stack to use
-$stack_id = slic_current_stack_or_fail( "Cannot switch target without an active stack." );
+$stack_id = $stack_id ?? slic_current_stack_or_fail( "Cannot switch target without an active stack." );
 
 // Check if current stack is a worktree - switching targets is not allowed
 if ( slic_stacks_is_worktree( $stack_id ) ) {

@@ -37,6 +37,32 @@ class UseTest extends BaseTestCase {
 		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'A fresh install should use a plugin in the default _plugins directory.' );
 	}
 
+	public function test_use_on_a_fresh_install_leaves_a_stack_registered_after_its_check_alone(): void {
+		// Another slic process registers this stack after `use` found no stack; it has the plugin too, so `use` can act on it.
+		$otherStackId = realpath( $this->setUpPluginsDir( 'fresh-plugin' ) );
+		$pluginDir    = self::slicRoot() . '/_plugins/fresh-plugin';
+		mkdir( $pluginDir, 0777, true );
+		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Fresh Plugin\n*/" );
+		$this->createdStackIds[] = realpath( self::slicRoot() . '/_plugins' );
+		chdir( self::slicRoot() );
+		// The prepended file shows `use`'s check an empty registry: the stack registered after it.
+		$iniDir = $this->createTempDir();
+		file_put_contents( $iniDir . '/race.ini', 'auto_prepend_file=' . dirname( __DIR__ ) . '/_support/use-registry-race.php' );
+		$env = [ 'PHP_INI_SCAN_DIR' => PATH_SEPARATOR . $iniDir ] + $this->dockerMockLogEnv();
+
+		try {
+			$output = $this->slicExec( 'use fresh-plugin', $env );
+		} finally {
+			unlink( $pluginDir . '/plugin.php' );
+			rmdir( $pluginDir );
+		}
+
+		$this->assertDockerCalled( '/\bdown\b/', 'Creating the first stack must not stop any stack.', false );
+		$stacks = json_decode( (string) file_get_contents( self::slicRoot() . '/.env.slic.stacks' ), true );
+		$this->assertArrayHasKey( $otherStackId, $stacks, 'Creating the first stack must not unregister another stack.' );
+		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'use should use the plugin in the stack it created.' );
+	}
+
 	public function test_use_invalid_target_shows_error(): void {
 		$this->setUpPluginsDir();
 
