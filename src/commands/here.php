@@ -148,8 +148,14 @@ if ( null !== $worktree_stack_id && slic_stacks_is_worktree( $worktree_stack_id 
 $detected_worktree = slic_stacks_detect_worktree( $here_dir );
 if ( null !== $detected_worktree ) {
 	echo magenta( "This directory is an unregistered git worktree of {$detected_worktree['target']}; slic did not create a stack for it." . PHP_EOL );
+	$branch = $detected_worktree['branch'];
+	// A detached worktree has no branch to register it with.
+	if ( 'HEAD' === $branch ) {
+		echo "Its HEAD is detached: check out a named branch in it first, with 'git switch <branch>'. Then," . PHP_EOL;
+		$branch = '<branch>';
+	}
 	echo "To register it as a worktree stack, run 'slic here' here in a terminal and answer yes, or run this from the base stack:" . PHP_EOL;
-	echo "  cd " . escapeshellarg( $detected_worktree['base_stack_id'] ) . " && slic worktree add {$detected_worktree['branch']}" . PHP_EOL;
+	echo "  cd " . escapeshellarg( $detected_worktree['base_stack_id'] ) . " && slic worktree add {$branch}" . PHP_EOL;
 	exit( 1 );
 }
 

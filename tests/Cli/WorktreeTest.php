@@ -1522,6 +1522,25 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertStringNotContainsString( $worktreeDir, $list, 'The worktree should not be registered as a stack of its own.' );
 	}
 
+	public function test_here_in_a_detached_worktree_says_to_check_out_a_branch_first(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->git( $pluginDir, 'worktree add -q --detach ' . escapeshellarg( $worktreeDir ) );
+		$worktreeDir = realpath( $worktreeDir );
+		chdir( $worktreeDir );
+		$this->createdStackIds[] = $worktreeDir;
+
+		try {
+			$output = $this->slicExec( 'here; echo "exit=$?"', $this->dockerMockEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->git( $pluginDir, 'worktree remove --force ' . escapeshellarg( $worktreeDir ) );
+		}
+
+		$this->assertStringContainsString( 'check out a named branch', $output, 'A detached worktree needs a branch before it can be registered.' );
+		$this->assertStringNotContainsString( 'worktree add HEAD', $output, 'HEAD is not a branch slic can register a worktree with.' );
+	}
+
 	public function test_here_in_an_unregistered_worktree_does_not_create_a_stack_when_registration_is_declined(): void {
 		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
 			$this->markTestSkipped( 'script is not installed.' );
