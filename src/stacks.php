@@ -739,6 +739,23 @@ function slic_stack_is_running( $stack_id, $current_stack ) {
 }
 
 /**
+ * Returns the XDebug port and key a stack's containers get: one the user set wins over the stack's own.
+ *
+ * @param string      $stack_id      The stack.
+ * @param string|null $current_stack The stack slic runs in.
+ *
+ * @return array{XDP?: string, XDK?: string} The stack's XDebug port and key.
+ */
+function slic_stack_xdebug_settings( $stack_id, $current_stack ) {
+	// The current stack's target was loaded with its settings; another stack's target must be found in its own.
+	$target_path = slic_stack_in_environment( $stack_id, $current_stack, static function ( $target_path ) {
+		return $target_path;
+	} );
+
+	return xdebug_get_env_vars( $stack_id, $target_path );
+}
+
+/**
  * Runs a callback in a stack's environment, set up as slic sets it up when it runs in that stack.
  *
  * Another stack can reach Docker through its own settings, as a `DOCKER_CONTEXT` in its target's `.env.slic.local`.

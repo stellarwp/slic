@@ -442,6 +442,24 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_list_shows_the_xdebug_ports_set_with_xdebug_port(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->slicExec( 'xdebug port 9010' );
+
+		chdir( $pluginDir . '-feature-x' );
+		try {
+			$this->slicExec( 'xdebug port 9009' );
+			$output = $this->slicExec( 'worktree list', $this->dockerMockEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/^  XDebug Port: 9010$/m', $output, 'The list should show the port set on the base stack.' );
+		$this->assertMatchesRegularExpression( '/^    XDebug Port: 9009$/m', $output, 'The list should show the port set on the worktree stack.' );
+	}
+
 	public function test_worktree_add_does_not_suggest_deleting_a_directory_in_the_way(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		// Another plugin whose name is the target's followed by the branch.
