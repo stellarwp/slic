@@ -139,7 +139,7 @@ if ( $completing_stack_option ) {
 		$stack_paths = array_keys( $stacks );
 		// If current word has --stack= prefix, we need to preserve it
 		if ( strpos( $current_word, '--stack=' ) === 0 ) {
-			$prefix = substr( $current_word, strlen( '--stack=' ) );
+			$prefix = $unquote( substr( $current_word, strlen( '--stack=' ) ) );
 			$stack_paths = array_filter( $stack_paths, function( $path ) use ( $prefix ) {
 				return empty( $prefix ) || strpos( $path, $prefix ) === 0;
 			} );
@@ -149,7 +149,7 @@ if ( $completing_stack_option ) {
 			}, $stack_paths );
 		} else {
 			// For "--stack <path>" format, just return the paths
-			$prefix = $current_word;
+			$prefix = $unquote( $current_word );
 			$completions = array_filter( $stack_paths, function( $path ) use ( $prefix ) {
 				return empty( $prefix ) || strpos( $path, $prefix ) === 0;
 			} );

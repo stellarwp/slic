@@ -12,11 +12,9 @@
 
 _slic_completions() {
     local cur prev words cword
-    # _init_completion comes from the bash-completion package; without it, take the word under the cursor as is.
+    # _init_completion comes from the bash-completion package; it fails where there is nothing to complete, as after a redirection.
     if declare -F _init_completion >/dev/null; then
         _init_completion || return
-    else
-        cur="${COMP_WORDS[COMP_CWORD]}"
     fi
 
     # Get the directory where slic is installed
@@ -47,7 +45,8 @@ _slic_completions() {
         --words="${COMP_WORDS[*]}" \
         --cword="${COMP_CWORD}" 2>/dev/null)
 
-    # Keep the one-per-line completions that start with the current word, escaping each one for the command line.
+    # Escape each one-per-line completion for the command line; complete.php already kept those that start with the
+    # word as the shell reads it, without its quotes and backslashes.
     # Not compgen -W: it expands $(...) in a candidate, such as a branch or folder name, and runs it.
     # Bash 3 keeps --stack=<path> as one word, but readline only replaces the text after the =: drop the rest.
     local word="${COMP_WORDS[COMP_CWORD]}" before_equals=""
@@ -57,7 +56,7 @@ _slic_completions() {
         COMPREPLY=()
         while IFS= read -r completion; do
             completion="${completion#"$before_equals"}"
-            [[ "$completion" == "${cur#"$before_equals"}"* ]] && COMPREPLY+=("$(printf '%q' "$completion")")
+            COMPREPLY+=("$(printf '%q' "$completion")")
         done <<< "$completions"
     fi
 }

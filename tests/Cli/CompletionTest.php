@@ -276,6 +276,20 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_bash_completes_a_stack_path_typed_past_its_escaped_space(): void {
+		[ $spacedStack ] = $this->setUpStackWithSpaceAndStackAtItsPrefix();
+		$typed = str_replace( ' ', '\ ', substr( $spacedStack, 0, -3 ) );
+
+		// As --stack <path>, as --stack=<path> split at the =, and as the one word bash 3 keeps.
+		foreach ( [ [ [ 'slic', '--stack', $typed ], 2 ], [ [ 'slic', '--stack', '=', $typed ], 3 ], [ [ 'slic', '--stack=' . $typed ], 1 ] ] as [ $words, $cword ] ) {
+			$this->assertSame(
+				[ str_replace( ' ', '\ ', $spacedStack ) ],
+				$this->completeInBash( $words, $cword ),
+				'A stack path typed past its escaped space should complete: ' . implode( ' ', $words )
+			);
+		}
+	}
+
 	public function test_bash_completes_targets_from_a_quoted_or_escaped_stack_path_with_spaces(): void {
 		$stackId = realpath( $this->setUpPluginsDir( 'test-plugin', '/slic test plugins ' . uniqid( '', true ) ) );
 		chdir( $this->createTempDir() );
