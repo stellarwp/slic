@@ -26,7 +26,7 @@ function __slic_completions
     set -l tokens (commandline -opc)
 
     # Get the current token being typed
-    set -l current (commandline -ct)
+    set -l current (commandline -ct | string unescape)
 
     # Call the PHP completion script with the words one per line, the current token last, as bash and zsh do.
     # commandline -o has already unquoted the words, so --decoded tells the script not to unquote them again.

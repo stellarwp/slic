@@ -215,6 +215,18 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_fish_completes_an_open_quoted_word(): void {
+		if ( '' === trim( (string) shell_exec( 'command -v fish' ) ) ) {
+			$this->markTestSkipped( 'fish is not installed.' );
+		}
+
+		$this->assertStringContainsString(
+			'set',
+			$this->runInShell( 'fish --no-config', 'source ' . escapeshellarg( self::slicRoot() . '/completions/fish/slic.fish' ) . '; complete -C \'slic php-version "se\'' ),
+			'Fish should complete a word with an open quote.'
+		);
+	}
+
 	public function test_a_decoded_stack_path_with_a_space_is_not_split(): void {
 		[ $spacedStack ] = $this->setUpStackWithSpaceAndStackAtItsPrefix();
 
