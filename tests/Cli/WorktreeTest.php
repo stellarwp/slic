@@ -473,6 +473,26 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
 	}
 
+	public function test_a_worktree_whose_target_is_now_a_file_does_not_start(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		rename( $pluginDir, $pluginDir . '-moved' );
+		touch( $pluginDir );
+
+		chdir( $pluginDir . '-feature-x' );
+		try {
+			$run = $this->slicExec( 'start; echo "exit=$?"', $this->dockerMockLogEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			unlink( $pluginDir );
+			rename( $pluginDir . '-moved', $pluginDir );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $run, 'A file where the target was is not the target: the worktree stack should not start.' );
+		$this->assertDockerCalled( '# up #', 'A worktree stack that cannot mount its worktree should not start.', false );
+	}
+
 	public function test_down_stops_a_worktree_whose_target_is_gone(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );

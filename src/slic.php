@@ -497,9 +497,9 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 				$container_path = null;
 
 				// Check if target exists in plugins directory
-				if ( ! empty( $plugins_dir ) && file_exists( "{$plugins_dir}/{$target}" ) ) {
+				if ( ! empty( $plugins_dir ) && is_dir( "{$plugins_dir}/{$target}" ) ) {
 					$container_path = "plugins/{$target}";
-				} elseif ( ! empty( $themes_dir ) && file_exists( "{$themes_dir}/{$target}" ) ) {
+				} elseif ( ! empty( $themes_dir ) && is_dir( "{$themes_dir}/{$target}" ) ) {
 					$container_path = "themes/{$target}";
 				}
 
