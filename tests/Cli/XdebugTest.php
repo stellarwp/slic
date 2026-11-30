@@ -70,6 +70,27 @@ class XdebugTest extends BaseTestCase {
 		$this->assertDockerCalled( "/ redis status \[XDP=9999\] \[XDK=it's\]$/", 'The real-time wrapper should pass the Xdebug settings unchanged.' );
 	}
 
+	public function test_two_stacks_whose_preferred_xdebug_port_collides_get_different_ports(): void {
+		// Find two stack paths whose hash, as slic_stacks_xdebug_port() reduces it, picks the same port.
+		$prefix    = '/slic-test-xdp-' . uniqid( '', true ) . '-';
+		$preferred = static function ( string $path ): int {
+			return 49000 + hexdec( substr( md5( realpath( sys_get_temp_dir() ) . $path ), 0, 8 ) ) % 10001;
+		};
+		$seen = [];
+		for ( $i = 0; ! isset( $seen[ $port = $preferred( $prefix . $i ) ] ); $i++ ) {
+			$seen[ $port ] = $prefix . $i;
+		}
+
+		$this->setUpPluginsDir( 'test-plugin', $seen[ $port ] );
+		$first = $this->slicExec( 'xdebug status' );
+		$this->setUpPluginsDir( 'test-plugin', $prefix . $i );
+		$second = $this->slicExec( 'xdebug status' );
+
+		$this->assertStringContainsString( "Remote port: {$port}", $first, 'The first stack should get its preferred port.' );
+		$this->assertStringNotContainsString( "Remote port: {$port}", $second, 'The second stack should get another port.' );
+		$this->assertMatchesRegularExpression( '/Remote port: (49\d{3}|5[0-8]\d{3}|59000)\b/', $second, 'The other port should be in the XDebug port range.' );
+	}
+
 	public function test_a_user_xdebug_port_wins_over_the_stack_default_and_the_xdebug_port_command_over_both(): void {
 		$this->setUpPluginsDir();
 

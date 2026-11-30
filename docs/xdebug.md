@@ -173,7 +173,7 @@ XDK=my_project
 ```
 
 Both the port and server name values are deterministically generated from the stack's absolute path using MD5 hashing. This means:
-- The same stack will always get the same port and server name
+- The same stack gets the same server name, and usually the same port: when another registered stack already holds the port its path hashes to, it gets the first free port from 49000 instead, so the port can differ if it is registered again alongside other stacks
 - Different stacks will have different ports and server names
 - No manual configuration is needed - it's automatic
 
