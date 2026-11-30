@@ -51,6 +51,10 @@ $is_quiet = false;
 $stack_flag_count = 0; // Track duplicate --stack flags
 
 foreach ( $argv as $index => $arg ) {
+	// Everything after a standalone `--` belongs to the subcommand, as `slic dc run ... -- --stack=x`.
+	if ( '--' === $arg ) {
+		break;
+	}
 	// Handle --stack=<path> syntax
 	if ( strpos( $arg, '--stack=' ) === 0 ) {
 		$stack_flag_count++;

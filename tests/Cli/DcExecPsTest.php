@@ -16,6 +16,18 @@ class DcExecPsTest extends BaseTestCase {
 		);
 	}
 
+	public function test_dc_forwards_global_flags_after_a_double_dash(): void {
+		$this->setUpPluginsDir();
+
+		$output = $this->slicExec( 'dc run --rm slic echo -- --stack=staging -q', $this->dockerMockLogEnv() );
+
+		$this->assertStringNotContainsString( 'does not exist', $output, 'Arguments after -- are not slic options.' );
+		$this->assertDockerCalled(
+			'/run --rm slic echo -- --stack=staging -q$/',
+			'Arguments after -- should reach docker compose unchanged.'
+		);
+	}
+
 	public function test_dc_help_shows_usage(): void {
 		$output = $this->slicExec( 'dc help' );
 
