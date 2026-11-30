@@ -124,25 +124,60 @@ class MigrationTest extends BaseTestCase {
 		$this->assertStringContainsString( 'No stacks registered', $output, 'No stack should be registered for global settings.' );
 	}
 
-	public function test_a_migration_that_cannot_back_up_the_2x_file_retries_on_the_next_run(): void {
+	public function test_a_fresh_install_that_cannot_create_the_registry_writes_no_run_file(): void {
+		// A fresh 3.x install whose registry cannot be written: a directory is in its place.
+		$runFile  = self::slicRoot() . '/.env.slic.run';
+		$registry = self::slicRoot() . '/.env.slic.stacks';
+		unlink( $runFile );
+		mkdir( $registry );
+
+		$output = $this->slicExec( 'debug off', $this->dockerMockEnv() );
+		rmdir( $registry );
+
+		$this->assertStringContainsString( 'Could not create the stack registry', $output, 'debug should say it could not mark the install as 3.x.' );
+		$this->assertFileDoesNotExist( $runFile, 'Without a registry, a run file would be migrated as a 2.x stack on the next run.' );
+	}
+
+	public function test_a_migration_that_cannot_back_up_the_2x_file_stops_the_command_and_retries(): void {
 		// A directory where the backup goes makes copying the 2.x file fail.
 		$backup = self::slicRoot() . '/.env.slic.run.backup';
 		mkdir( $backup );
 
-		$first = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+		// `here` registers a stack, which would mark the migration done if the command went on.
+		$other = realpath( Directory::createTemp()->createPlugin( 'other-plugin' )->getAbsolutePath() );
+		chdir( $other );
+		$first = $this->slicExec( 'here', $this->dockerMockEnv() );
+		chdir( $this->pluginsDir );
 		rmdir( $backup );
 
+		$this->assertStringContainsString( 'Could not back up', $first, 'The migration should say why it failed.' );
 		$this->assertStringNotContainsString( 'Migrated existing slic configuration', $first, 'A migration that could not back up the 2.x file should not report success.' );
-		$this->assertStringNotContainsString( $this->pluginsDir, $first, 'A migration that could not back up the 2.x file should register no stack.' );
 
 		$second = $this->slicExec( 'stack list', $this->dockerMockEnv() );
 
 		$this->assertStringContainsString( 'Migrated existing slic configuration', $second, 'The next run should migrate once the backup can be written.' );
+		$this->assertStringNotContainsString( $other, $second, 'The command the failed migration stopped should register no stack.' );
 		$this->assertFileExists( $backup, 'The next run should back up the 2.x file.' );
 		$this->assertFileExists(
 			self::slicRoot() . '/.env.slic.run.' . substr( md5( $this->pluginsDir ), 0, 8 ),
 			'The next run should write the migrated stack\'s settings.'
 		);
+	}
+
+	public function test_a_migration_that_cannot_rewrite_the_2x_file_registers_nothing_and_retries(): void {
+		$runFile = self::slicRoot() . '/.env.slic.run';
+		chmod( $runFile, 0444 );
+
+		$first = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+		chmod( $runFile, 0644 );
+
+		$this->assertStringNotContainsString( 'Migrated existing slic configuration', $first, 'A migration that could not rewrite the 2.x file should not report success.' );
+		$this->assertFileDoesNotExist( self::slicRoot() . '/.env.slic.stacks', 'A migration that could not rewrite the 2.x file should register no stack.' );
+
+		$second = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Migrated existing slic configuration', $second, 'The next run should migrate once the 2.x file can be rewritten.' );
+		$this->assertStringNotContainsString( 'SLIC_CURRENT_PROJECT', (string) file_get_contents( $runFile ), 'The target should move from the global file to the stack\'s.' );
 	}
 
 	public function test_debug_off_sticks_after_migration(): void {

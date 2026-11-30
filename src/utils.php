@@ -371,9 +371,14 @@ function write_env_file( $file, array $lines = [], $update = false ) {
 
 		// A run file this version creates is not a 2.x one: a stack registry, even an empty one, keeps it from being migrated.
 		require_once __DIR__ . '/stacks.php';
-		slic_stacks_with_lock( static function () {
+		$has_registry = slic_stacks_with_lock( static function () {
 			return is_file( slic_stacks_registry_file() ) || slic_stacks_write_registry( [] );
 		} );
+
+		if ( ! $has_registry ) {
+			echo PHP_EOL . 'Could not create the stack registry ' . slic_stacks_registry_file() . "; nothing was written.";
+			exit( 1 );
+		}
 	}
 
 	$put = file_put_contents( $file, $data );
