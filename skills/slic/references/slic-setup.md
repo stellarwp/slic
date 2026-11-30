@@ -50,7 +50,7 @@ slic here
 - If `wp-config.php` or a `wp/` subdirectory exists at the current path, slic enters **WordPress root mode**. It will look for plugins in `wp-content/plugins/` and themes in `wp-content/themes/` relative to the root.
 - Otherwise, slic enters **plugins directory mode**. It treats the current directory as a plugins directory and uses its own internal WordPress installation.
 
-Running `slic here reset` restores the default directories inside the slic installation.
+Running `slic here reset` stops the current stack and unregisters it, with its target and settings; with no stack registered, it sets slic up on the default directories inside the slic installation.
 
 ### Step 2: Select a target
 

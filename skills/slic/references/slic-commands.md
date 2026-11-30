@@ -17,7 +17,7 @@ slic here
 cd /path/to/wordpress
 slic here
 
-# Reset to slic's default directories:
+# Stop and unregister the current stack, with its target and settings:
 slic here reset
 ```
 
