@@ -454,8 +454,9 @@ function xdebug_get_env_vars( $stack_id = null, $target_path = null ):array{
 
 	if ( ! empty( $overrides['XDK'] ) ) {
 		$env_vars['XDK'] = $overrides['XDK'];
-	} elseif ( isset( $stack['xdebug_key'] ) ) {
-		$env_vars['XDK']	 = $stack['xdebug_key'];
+	} else {
+		// Built now, not read from the registry, so an XDK root set after the stack was created applies.
+		$env_vars['XDK'] = slic_stacks_xdebug_server_name( $stack_id );
 	}
 
 	return $env_vars;

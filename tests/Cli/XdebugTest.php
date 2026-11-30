@@ -163,6 +163,25 @@ class XdebugTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_key_root_set_after_the_stack_was_created_reaches_the_status_and_docker_compose(): void {
+		$stackId = realpath( $this->setUpPluginsDir() );
+
+		// The slic root's local settings are shared by every test, so restore them.
+		$localFile = self::slicRoot() . '/.env.slic.local';
+		$previous  = is_file( $localFile ) ? file_get_contents( $localFile ) : null;
+		file_put_contents( $localFile, "XDK=my_project\n" );
+		try {
+			$status = $this->slicExec( 'xdebug status' );
+			$this->slicExec( 'start', $this->dockerMockLogEnv( [ 'XDK' ] ) );
+		} finally {
+			null === $previous ? unlink( $localFile ) : file_put_contents( $localFile, $previous );
+		}
+
+		$key = 'my_project_' . substr( md5( $stackId ), 0, 8 );
+		$this->assertStringContainsString( 'IDE Key (server name): ' . $key, $status, 'An XDK set in .env.slic.local should be the root of the IDE key.' );
+		$this->assertDockerCalled( '/ up .*\[XDK=' . $key . '\]$/', 'An XDK set in .env.slic.local should reach docker compose.' );
+	}
+
 	public function test_xdebug_status_with_two_stacks_names_the_stack_it_reports_on(): void {
 		$this->setUpPluginsDir();
 		$stackId = realpath( $this->setUpPluginsDir() );
