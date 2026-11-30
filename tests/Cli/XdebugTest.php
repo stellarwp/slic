@@ -30,17 +30,10 @@ class XdebugTest extends BaseTestCase {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'xdebug port 9999' );
 
-		// Debug output prints the docker compose commands with their environment; the setting is global, so restore it.
-		$this->slicExec( 'debug on' );
-		try {
-			$output = $this->slicExec( 'start', $this->dockerMockEnv() );
-		} finally {
-			$this->slicExec( 'debug off' );
-		}
+		$this->slicExec( 'start', $this->dockerMockLogEnv( [ 'XDP' ] ) );
 
-		$this->assertMatchesRegularExpression(
-			"/Executing command: .*XDP='9999' /",
-			$output,
+		$this->assertDockerCalled(
+			'/ up .*\[XDP=9999\]$/',
 			'The stack should start with the XDebug port set by the xdebug port command.'
 		);
 	}
@@ -55,6 +48,26 @@ class XdebugTest extends BaseTestCase {
 			'/ up .*\[XDK=my key\]$/',
 			'An IDE key with a space should reach docker compose as one value.'
 		);
+	}
+
+	public function test_xdebug_settings_reach_docker_compose_through_the_environment_not_a_command_prefix(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( "xdebug key \"it's\"" );
+		$this->slicExec( 'xdebug port 9999' );
+
+		// Debug output prints the docker compose commands; the setting is global, so restore it.
+		$this->slicExec( 'debug on' );
+		try {
+			// `cache status` runs Compose through both the captured and the real-time wrapper.
+			$output = $this->slicExec( 'cache status', $this->dockerMockLogEnv( [ 'XDP', 'XDK' ] ) );
+		} finally {
+			$this->slicExec( 'debug off' );
+		}
+
+		// A `KEY=value docker compose` prefix does not run in Windows cmd.exe.
+		$this->assertDoesNotMatchRegularExpression( '/Executing command: .*XD[PK]=/', $output );
+		$this->assertDockerCalled( "/ plugin is-installed redis-cache \[XDP=9999\] \[XDK=it's\]$/", 'The captured wrapper should pass the Xdebug settings unchanged.' );
+		$this->assertDockerCalled( "/ redis status \[XDP=9999\] \[XDK=it's\]$/", 'The real-time wrapper should pass the Xdebug settings unchanged.' );
 	}
 
 	public function test_a_user_xdebug_port_wins_over_the_stack_default_and_the_xdebug_port_command_over_both(): void {

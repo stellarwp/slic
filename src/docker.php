@@ -72,8 +72,9 @@ function docker_compose( array $options = [], $stack_id = null ) {
 		}
 
 		if ( ! empty( $stack_id ) ) {
+			// Set in the environment the command inherits: Windows cmd.exe cannot run a `KEY=value command` prefix.
 			foreach ( xdebug_get_env_vars( $stack_id ) as $key => $value ) {
-				$command = $key . '=' . escapeshellarg( $value ) . ' ' . $command;
+				putenv( "{$key}={$value}" );
 			}
 		}
 
@@ -260,8 +261,9 @@ function docker_compose_process( array $options = [], $is_realtime = true, $stac
 		}
 
 		if ( ! empty( $stack_id ) ) {
+			// Set in the environment the command inherits: Windows cmd.exe cannot run a `KEY=value command` prefix.
 			foreach ( xdebug_get_env_vars( $stack_id ) as $key => $value ) {
-				$command = $key . '=' . escapeshellarg( $value ) . ' ' . $command;
+				putenv( "{$key}={$value}" );
 			}
 		}
 
