@@ -134,10 +134,8 @@ abstract class BaseTestCase extends TestCase {
 	protected function slicExec( string $command, array $env = [], ?string $stdin = null ): string {
 		$env['NO_COLOR'] = '1';
 		$env['SLIC_INTERACTIVE'] = $stdin !== null ? '1' : '0';
-		// Provide a dummy SSH_AUTH_SOCK to prevent setup_id() from exiting in CI.
-		if ( ! isset( $env['SSH_AUTH_SOCK'] ) && empty( getenv( 'SSH_AUTH_SOCK' ) ) ) {
-			$env['SSH_AUTH_SOCK'] = '/tmp/fake-ssh-agent.sock';
-		}
+		// Tests must not need, or change, the developer's Docker: a test that needs the real client asks for realDockerComposeEnv().
+		$env += $this->dockerMockEnv();
 		// Use a temporary cache directory to avoid polluting the real cache.
 		if ( ! isset( $env['SLIC_CACHE_DIR'] ) && $this->slicCacheDir !== '' ) {
 			$env['SLIC_CACHE_DIR'] = $this->slicCacheDir;
@@ -200,6 +198,23 @@ abstract class BaseTestCase extends TestCase {
 			// slic exits without an SSH agent socket to forward; Docker is mocked, so a placeholder path is enough.
 			'SSH_AUTH_SOCK'           => sys_get_temp_dir() . '/slic-test-ssh-agent.sock',
 		];
+	}
+
+	/**
+	 * Returns env vars that make slic use the real Docker client, skipping the test when there is no Docker Compose.
+	 *
+	 * For commands that only render the stack configuration, as `config`, which needs no Docker daemon.
+	 *
+	 * @return array<string,string>
+	 */
+	protected function realDockerComposeEnv(): array {
+		exec( 'docker compose version 2>/dev/null', $output, $status );
+		if ( 0 !== $status ) {
+			$this->markTestSkipped( 'docker compose is not installed.' );
+		}
+
+		// Empty binaries are slic's defaults, `docker` and `docker compose`.
+		return [ 'SLIC_DOCKER_BIN' => '', 'SLIC_DOCKER_COMPOSE_BIN' => '' ];
 	}
 
 	/**

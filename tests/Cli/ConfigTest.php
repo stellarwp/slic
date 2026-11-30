@@ -7,7 +7,7 @@ class ConfigTest extends BaseTestCase {
 	public function test_config_outputs_configuration(): void {
 		$this->setUpPluginsDir();
 
-		$output = $this->slicExec( 'config' );
+		$output = $this->slicExec( 'config', $this->realDockerComposeEnv() );
 
 		$this->assertStringContainsString(
 			'services:',
@@ -31,7 +31,7 @@ class ConfigTest extends BaseTestCase {
 
 		$this->slicExec( 'php-version set 8.1 --skip-rebuild' );
 
-		$output = $this->slicExec( 'config' );
+		$output = $this->slicExec( 'config', $this->realDockerComposeEnv() );
 
 		$this->assertStringContainsString(
 			'slic-php8.1',
@@ -48,7 +48,7 @@ class ConfigTest extends BaseTestCase {
 	public function test_config_reflects_plugins_directory(): void {
 		$pluginsDir = $this->setUpPluginsDir();
 
-		$output = $this->slicExec( 'config' );
+		$output = $this->slicExec( 'config', $this->realDockerComposeEnv() );
 
 		$this->assertStringContainsString(
 			realpath( $pluginsDir ),
@@ -62,7 +62,7 @@ class ConfigTest extends BaseTestCase {
 
 		$this->slicExec( 'xdebug on' );
 
-		$output = $this->slicExec( 'config' );
+		$output = $this->slicExec( 'config', $this->realDockerComposeEnv() );
 
 		$this->assertStringContainsString(
 			'XDEBUG_DISABLE: "0"',
@@ -72,7 +72,7 @@ class ConfigTest extends BaseTestCase {
 
 		$this->slicExec( 'xdebug off' );
 
-		$output = $this->slicExec( 'config' );
+		$output = $this->slicExec( 'config', $this->realDockerComposeEnv() );
 
 		$this->assertStringContainsString(
 			'XDEBUG_DISABLE: "1"',

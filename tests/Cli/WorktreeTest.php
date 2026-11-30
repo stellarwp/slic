@@ -120,17 +120,14 @@ class WorktreeTest extends BaseTestCase {
 	}
 
 	public function test_a_worktree_stack_mounts_the_worktree_into_the_playwright_server(): void {
-		exec( 'docker compose version 2>/dev/null', $output, $status );
-		if ( 0 !== $status ) {
-			$this->markTestSkipped( 'docker compose is not installed.' );
-		}
+		$realDocker = $this->realDockerComposeEnv();
 		$pluginDir = $this->setUpGitPluginStack();
 		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
 
 		chdir( dirname( $pluginDir ) . '/test-plugin-feature-x' );
 		try {
 			// `config` only renders the stack configuration; it starts nothing, so the real docker compose is safe here.
-			$config = $this->slicExec( 'dc --profile playwright config playwright', [ 'SSH_AUTH_SOCK' => sys_get_temp_dir() . '/slic-test-ssh-agent.sock' ] );
+			$config = $this->slicExec( 'dc --profile playwright config playwright', $realDocker );
 		} finally {
 			chdir( dirname( $pluginDir ) );
 			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
@@ -490,10 +487,7 @@ class WorktreeTest extends BaseTestCase {
 	}
 
 	public function test_a_worktree_of_a_stack_in_a_path_that_contains_an_at_sign_mounts_the_worktree(): void {
-		exec( 'docker compose version 2>/dev/null', $output, $status );
-		if ( 0 !== $status ) {
-			$this->markTestSkipped( 'docker compose is not installed.' );
-		}
+		$realDocker = $this->realDockerComposeEnv();
 		$pluginDir = $this->setUpPluginsDir( 'test-plugin', '/slic-test@' . uniqid( '', true ) . '/plugins' ) . '/test-plugin';
 		$this->initGitRepository( $pluginDir );
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
@@ -502,7 +496,7 @@ class WorktreeTest extends BaseTestCase {
 		chdir( dirname( $pluginDir ) . '/test-plugin-feature-x' );
 		try {
 			// `config` only renders the stack configuration; it starts nothing, so the real docker compose is safe here.
-			$config = $this->slicExec( 'dc config slic', [ 'SSH_AUTH_SOCK' => sys_get_temp_dir() . '/slic-test-ssh-agent.sock' ] );
+			$config = $this->slicExec( 'dc config slic', $realDocker );
 		} finally {
 			chdir( dirname( $pluginDir ) );
 			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
