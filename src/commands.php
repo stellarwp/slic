@@ -21,7 +21,7 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 		// slic loaded the settings of the stack it runs in: a named stack needs its own, such as its worktree mount.
 		// Start from the environment slic started with, so no setting of the stack it runs in carries over.
 		slic_restore_initial_environment();
-		setup_slic_env( root(), true, $stack_id );
+		setup_slic_env( root(), true, $stack_id, true );
 	}
 
 	if ( null === $stack_id ) {

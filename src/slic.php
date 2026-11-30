@@ -278,8 +278,9 @@ function get_target_relative_path( $target ) {
  * @param string      $root_dir The cli tool root directory.
  * @param bool        $reset    Whether to force a reset of the env vars or not, if already set up.
  * @param string|null $stack_id The stack to load environment for. If null, uses current stack or legacy file.
+ * @param bool        $teardown Whether the stack is set up to be torn down: its directories need not exist, and are not created.
  */
-function setup_slic_env( $root_dir, $reset = false, $stack_id = null ) {
+function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown = false ) {
 	static $set;
 
 	if ( ! $reset && $set === true ) {
@@ -430,7 +431,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null ) {
 		// Default WordPress directory, inside slic.
 		$wp_dir = ensure_dir( $default_wp_dir );
 		ensure_dir( $wp_dir . '/wp-content' );
-	} else if ( ! is_dir( $wp_dir ) ) {
+	} else if ( ! is_dir( $wp_dir ) && ! $teardown ) {
 		// Custom WordPress directory, it falls on the user to have it set up correctly.
 		echo magenta( "WordPress directory $wp_dir does not exist; is it initialized?" );
 		exit( 1 );
@@ -439,8 +440,11 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null ) {
 	$wp_themes_dir = $wp_dir . '/wp-content/themes';
 
 	putenv( 'SLIC_WP_DIR=' . $wp_dir );
-	putenv( 'SLIC_PLUGINS_DIR=' . ensure_dir( getenv( 'SLIC_PLUGINS_DIR' ) ?: root( '_plugins' ) ) );
-	putenv( 'SLIC_THEMES_DIR=' . ensure_dir( getenv( 'SLIC_THEMES_DIR' ) ?: $wp_themes_dir ) );
+	// A stack torn down after its directories moved or went away must not recreate them.
+	$plugins_dir = getenv( 'SLIC_PLUGINS_DIR' ) ?: root( '_plugins' );
+	$themes_dir  = getenv( 'SLIC_THEMES_DIR' ) ?: $wp_themes_dir;
+	putenv( 'SLIC_PLUGINS_DIR=' . ( $teardown ? $plugins_dir : ensure_dir( $plugins_dir ) ) );
+	putenv( 'SLIC_THEMES_DIR=' . ( $teardown ? $themes_dir : ensure_dir( $themes_dir ) ) );
 	putenv( 'SLIC_CACHE=' . cache() );
 
 	if ( getenv( 'SLIC_CURRENT_PROJECT' ) ) {

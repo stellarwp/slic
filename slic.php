@@ -186,7 +186,9 @@ if (
 
 define( 'SLIC_ROOT_DIR', __DIR__ );
 
-setup_slic_env( SLIC_ROOT_DIR );
+// Stopping must work when the stack slic starts in, such as the only one registered, has lost its directories.
+$is_teardown = ( $argv[1] ?? '' ) === 'stop' || array_slice( $argv, 1, 2 ) === [ 'stack', 'stop' ];
+setup_slic_env( SLIC_ROOT_DIR, false, null, $is_teardown );
 
 // Start the cache.
 global $slic_cache;

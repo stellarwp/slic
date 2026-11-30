@@ -269,6 +269,37 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public static function stopCommandProvider(): array {
+		return [
+			'stack stop <stack>'                    => [ 'stack stop %s', false ],
+			'stack stop all'                        => [ 'stack stop all -y', false ],
+			'stack stop <stack>, from another stack' => [ 'stack stop %s', true ],
+			'stack stop all, from another stack'     => [ 'stack stop all -y', true ],
+		];
+	}
+
+	#[DataProvider( 'stopCommandProvider' )]
+	public function test_a_site_stack_whose_directory_is_gone_can_be_stopped( string $command, bool $fromAnotherStack ): void {
+		// From another stack, slic starts in that one; alone, the only stack is the one whose directory is gone.
+		$otherStack = $fromAnotherStack ? $this->setUpPluginsDir() : $this->createTempDir();
+		$site       = $this->createTempDir();
+		mkdir( $site . '/wp-content/plugins', 0777, true );
+		touch( $site . '/wp-config.php' );
+		chdir( $site );
+		$this->slicExec( 'here' );
+		$stackId                 = realpath( $site );
+		$this->createdStackIds[] = $stackId;
+		rename( $site, $site . '.moved' );
+		chdir( $otherStack );
+
+		$output = $this->slicExec( sprintf( $command, escapeshellarg( $stackId ) ), $this->dockerMockLogEnv() );
+
+		$this->assertStringNotContainsString( 'does not exist', $output );
+		$this->assertDockerCalled( '#^-p slic_' . substr( md5( $stackId ), 0, 8 ) . ' .* down #', 'The stack should be brought down.' );
+		$this->assertStringNotContainsString( $stackId . PHP_EOL, $this->slicExec( 'stack list' ), 'The stack should be unregistered.' );
+		$this->assertDirectoryDoesNotExist( $site, 'Stopping the stack should not recreate its directory.' );
+	}
+
 	public function test_stack_stop_all_stops_all_stacks(): void {
 		$dirA = $this->setUpPluginsDir( 'plugin-alpha' );
 		$dirB = $this->setUpPluginsDir( 'plugin-beta' );
