@@ -118,7 +118,11 @@ function command_stack_list() {
  * Displays stacks in a nested, hierarchical view showing base stacks and their worktrees.
  */
 function slic_display_stacks_nested() {
-	$current_stack = slic_current_stack();
+	// Only a stack chosen with --stack, the shell's SLIC_STACK or the directory is current: not the only stack from anywhere,
+	// nor one its target file names, whose settings slic loaded. Any other stack is inspected without its target's executables.
+	global $SLIC_STACK_OVERRIDE;
+	$explicit_stack = ! empty( $SLIC_STACK_OVERRIDE ) || ! empty( slic_initial_environment()['SLIC_STACK'] );
+	$current_stack  = $explicit_stack ? slic_current_stack() : slic_stacks_resolve_from_cwd();
 	$stacks = slic_stacks_list();
 
 	// Separate base stacks and worktrees
