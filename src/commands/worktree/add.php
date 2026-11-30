@@ -105,7 +105,7 @@ if ($existing_state) {
     echo "  Stack ID: $worktree_stack_id\n";
     echo "  Directory: $worktree_full_path\n";
     echo "  Branch: {$existing_state['worktree_branch']}\n";
-    echo "  Status: " . (slic_stacks_is_running($worktree_stack_id) ? 'running' : 'stopped') . "\n";
+    echo "  Status: " . (slic_stack_is_running($worktree_stack_id, $stack_id) ? 'running' : 'stopped') . "\n";
     echo "\nTo work on this worktree:\n";
     echo "  cd $worktree_full_path\n";
     echo "  slic start\n";

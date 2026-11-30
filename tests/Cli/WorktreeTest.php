@@ -277,6 +277,29 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertSame( 2, substr_count( $list, 'Status: running' ), 'The list should show the base and worktree stacks are running.' );
 	}
 
+	public function test_worktree_list_and_add_look_up_a_worktree_stack_in_docker_with_its_own_settings(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$project = preg_quote( 'slic_' . substr( md5( realpath( dirname( $pluginDir ) ) . '@test-plugin-feature-x' ), 0, 8 ), '#' );
+		// The worktree reaches Docker through a context its base stack does not use.
+		$worktreeSettings = $pluginDir . '-feature-x/.env.slic.local';
+		file_put_contents( $worktreeSettings, "DOCKER_CONTEXT=worktree-context\n" );
+
+		try {
+			foreach ( [ 'worktree list', 'worktree add feature-x -y' ] as $command ) {
+				$this->slicExec( $command, $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+				$this->assertDockerCalled(
+					"#project={$project}\\b.*\\[DOCKER_CONTEXT=worktree-context\\]$#",
+					"`{$command}` should look up the worktree stack in Docker with the worktree's settings."
+				);
+			}
+		} finally {
+			unlink( $worktreeSettings );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+	}
+
 	/**
 	 * Sets up a stack whose `test-plugin` target is a git repository with one commit, and selects it.
 	 *

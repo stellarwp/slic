@@ -120,46 +120,6 @@ function slic_stack_xdebug_settings( $stack_id, $current_stack ) {
 }
 
 /**
- * Returns whether a stack's containers run, asking Docker with that stack's settings.
- *
- * @param string      $stack_id      The stack.
- * @param string|null $current_stack The stack slic runs in.
- *
- * @return bool Whether the stack's containers run.
- */
-function slic_stack_is_running( $stack_id, $current_stack ) {
-	// Each stack is always looked up in its own environment, so slic_stacks_is_running() caches the right answer.
-	return slic_stack_in_environment( $stack_id, $current_stack, static function () use ( $stack_id ) {
-		return slic_stacks_is_running( $stack_id );
-	} );
-}
-
-/**
- * Runs a callback in a stack's environment, set up as slic sets it up when it runs in that stack.
- *
- * Another stack can reach Docker through its own settings, as a `DOCKER_CONTEXT` in its target's `.env.slic.local`.
- *
- * @param string      $stack_id      The stack.
- * @param string|null $current_stack The stack slic runs in, whose environment is already set up.
- * @param callable    $callback      Called with null in the current stack, else with the directory whose
- *                                   `.env.slic.local` the stack loads, or an empty string if it cannot be found.
- *
- * @return mixed What the callback returns.
- */
-function slic_stack_in_environment( $stack_id, $current_stack, callable $callback ) {
-	if ( $stack_id === $current_stack ) {
-		return $callback( null );
-	}
-
-	$stack_env = [];
-	foreach ( array_filter( [ root( '/.env.slic.run' ), slic_stacks_get_state_file( $stack_id ) ], 'is_file' ) as $run_file ) {
-		$stack_env = array_merge( $stack_env, read_env_file( $run_file ) );
-	}
-
-	return slic_stacks_in_environment( $stack_env, $stack_id, $callback );
-}
-
-/**
  * Lists all registered stacks.
  */
 function command_stack_list() {
