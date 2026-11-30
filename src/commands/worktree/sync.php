@@ -307,16 +307,9 @@ if (!empty($orphaned_slic_stacks)) {
 		echo "Dry-run: Would unregister " . count($orphaned_slic_stacks) . " stack(s)\n\n";
 	} else {
 		// Confirm cleanup
-		if (!$force_yes) {
-			echo "Proceed with cleaning up " . count($orphaned_slic_stacks) . " orphaned stack(s)? [y/N] ";
-			$handle = fopen('php://stdin', 'r');
-			$confirmation = trim(fgets($handle));
-			fclose($handle);
-
-			if (strtolower($confirmation) !== 'y') {
-				echo "Skipped cleaning orphaned slic stacks.\n\n";
-				goto handle_git_orphans;
-			}
+		if (!$force_yes && !slic_worktree_confirm("Proceed with cleaning up " . count($orphaned_slic_stacks) . " orphaned stack(s)?")) {
+			echo "Skipped cleaning orphaned slic stacks.\n\n";
+			goto handle_git_orphans;
 		}
 
 		// Perform cleanup

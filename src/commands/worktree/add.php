@@ -18,15 +18,7 @@ if (!$target) {
 }
 
 // Parse arguments ($_args is passed from worktree.php)
-// Filter out flags to get the branch argument
-$branch = null;
-foreach ($_args as $arg) {
-    if ($arg !== '-y' && $arg !== '--yes') {
-        $branch = $arg;
-        break;
-    }
-}
-$force_yes = in_array('-y', $_args) || in_array('--yes', $_args);
+[$branch, $force_yes] = slic_worktree_parse_args($_args);
 
 if (!$branch) {
     echo "Usage: slic worktree add <branch> [-y|--yes]\n";
@@ -168,13 +160,7 @@ if (!$force_yes) {
         echo "  2. Stack ID: $worktree_stack_id\n";
         echo "  3. Allocate unique XDebug port\n";
     }
-    echo "\nContinue? [y/N] ";
-
-    $handle = fopen('php://stdin', 'r');
-    $confirmation = trim(fgets($handle));
-    fclose($handle);
-
-    if (strtolower($confirmation) !== 'y') {
+    if (!slic_worktree_confirm("\nContinue?")) {
         echo "Cancelled.\n";
         exit(0);
     }

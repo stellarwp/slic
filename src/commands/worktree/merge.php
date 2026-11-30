@@ -9,15 +9,7 @@ if (!$stack_id) {
 }
 
 // Parse arguments ($_args is passed from worktree.php)
-// Filter out flags to get the branch argument
-$branch = null;
-foreach ($_args as $arg) {
-    if ($arg !== '-y' && $arg !== '--yes') {
-        $branch = $arg;
-        break;
-    }
-}
-$force_yes = in_array('-y', $_args) || in_array('--yes', $_args);
+[$branch, $force_yes] = slic_worktree_parse_args($_args);
 
 // Require branch argument
 if (!$branch) {
@@ -124,13 +116,7 @@ if (!$git_worktree_exists) {
         echo "This will clean up the slic stack registration:\n";
         echo "  1. Stop Docker containers (if running)\n";
         echo "  2. Unregister slic stack: $worktree_stack_id\n";
-        echo "\nContinue? [y/N] ";
-
-        $handle = fopen('php://stdin', 'r');
-        $confirmation = trim(fgets($handle));
-        fclose($handle);
-
-        if (strtolower($confirmation) !== 'y') {
+        if (!slic_worktree_confirm("\nContinue?")) {
             echo "Cancelled.\n";
             exit(0);
         }
@@ -205,13 +191,7 @@ if (!$force_yes) {
     echo "  4. Remove git worktree directory: $worktree_full_path\n";
     echo "  5. Delete local worktree branch: $branch\n";
     echo "  6. Unregister slic stack: $worktree_stack_id\n";
-    echo "\nContinue? [y/N] ";
-
-    $handle = fopen('php://stdin', 'r');
-    $confirmation = trim(fgets($handle));
-    fclose($handle);
-
-    if (strtolower($confirmation) !== 'y') {
+    if (!slic_worktree_confirm("\nContinue?")) {
         echo "Cancelled.\n";
         exit(0);
     }

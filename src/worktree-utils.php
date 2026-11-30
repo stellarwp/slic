@@ -8,6 +8,38 @@
 namespace StellarWP\Slic;
 
 /**
+ * Returns the branch argument of a worktree subcommand and whether it was given `-y` or `--yes`.
+ *
+ * @param string[] $args The subcommand arguments.
+ *
+ * @return array{0: string|null, 1: bool} The first argument that is not a flag, or null, and whether to skip confirmation.
+ */
+function slic_worktree_parse_args( array $args ) {
+	$flags  = [ '-y', '--yes' ];
+	$branch = current( array_diff( $args, $flags ) );
+
+	return [ false === $branch ? null : $branch, [] !== array_intersect( $args, $flags ) ];
+}
+
+/**
+ * Asks a question and reads the answer from stdin; only `y`, in either case, is yes.
+ *
+ * Unlike `ask()`, it reads stdin even when slic is not interactive, and does not take any answer starting with `y`.
+ *
+ * @param string $question The question, without the `[y/N]` suffix.
+ *
+ * @return bool Whether the answer was yes.
+ */
+function slic_worktree_confirm( $question ) {
+	echo "$question [y/N] ";
+	$handle       = fopen( 'php://stdin', 'r' );
+	$confirmation = trim( (string) fgets( $handle ) );
+	fclose( $handle );
+
+	return strtolower( $confirmation ) === 'y';
+}
+
+/**
  * Validates and sanitizes a worktree directory name.
  *
  * Uses whitelist validation to prevent path traversal attacks.

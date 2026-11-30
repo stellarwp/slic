@@ -9,15 +9,7 @@ if (!$stack_id) {
 }
 
 // Parse arguments ($_args is passed from worktree.php)
-// Filter out flags to get the branch argument
-$branch = null;
-foreach ($_args as $arg) {
-    if ($arg !== '-y' && $arg !== '--yes') {
-        $branch = $arg;
-        break;
-    }
-}
-$force_yes = in_array('-y', $_args) || in_array('--yes', $_args);
+[$branch, $force_yes] = slic_worktree_parse_args($_args);
 
 if (!$branch) {
     echo "Usage: slic worktree remove <branch> [-y|--yes]\n";
@@ -110,16 +102,9 @@ if ($git_worktree_exists && is_dir($worktree_full_path)) {
         }
         echo "\n";
 
-        if (!$force_yes) {
-            echo "These changes will be LOST. Continue? [y/N] ";
-            $handle = fopen('php://stdin', 'r');
-            $confirmation = trim(fgets($handle));
-            fclose($handle);
-
-            if (strtolower($confirmation) !== 'y') {
-                echo "Cancelled. Commit or stash your changes first.\n";
-                exit(0);
-            }
+        if (!$force_yes && !slic_worktree_confirm("These changes will be LOST. Continue?")) {
+            echo "Cancelled. Commit or stash your changes first.\n";
+            exit(0);
         }
         $discard = true;
     }
@@ -136,13 +121,7 @@ if (!$force_yes) {
     } else {
         echo "  1. Remove git worktree directory: $worktree_full_path\n";
     }
-    echo "\nThis operation cannot be undone. Continue? [y/N] ";
-
-    $handle = fopen('php://stdin', 'r');
-    $confirmation = trim(fgets($handle));
-    fclose($handle);
-
-    if (strtolower($confirmation) !== 'y') {
+    if (!slic_worktree_confirm("\nThis operation cannot be undone. Continue?")) {
         echo "Cancelled.\n";
         exit(0);
     }
@@ -166,12 +145,7 @@ if ($git_worktree_exists) {
 
     // Without approval to discard changes, keep a worktree changed since it was checked, and ask before forcing one with submodules.
     $confirm_submodules = function () {
-        echo "The worktree has submodules, which git removes only by force. Remove it anyway? [y/N] ";
-        $handle = fopen('php://stdin', 'r');
-        $confirmation = trim(fgets($handle));
-        fclose($handle);
-
-        return strtolower($confirmation) === 'y';
+        return slic_worktree_confirm("The worktree has submodules, which git removes only by force. Remove it anyway?");
     };
 
     if (!slic_worktree_remove($target_path, $worktree_full_path, $discard, $output, $confirm_submodules)) {
