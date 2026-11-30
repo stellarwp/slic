@@ -66,15 +66,26 @@ if ( $target === false && tui_is_tty() ) {
 	}
 }
 
-// A fresh install has no stack: set up the default _plugins one, as slic 2.x needed no `here`.
+// A fresh install has no stack: set one up for the plugins directory slic is configured with, as slic 2.x needed no `here`.
 if ( 0 === slic_stacks_count() ) {
 	$stack_id = ( static function ( $cli_name ) {
 		$is_help    = false;
 		$subcommand = 'here';
-		$args       = args( [ '...' ], [], 0 );
 		// Not `here reset`: it stops the current stack, and another slic may have registered one since the check.
+		$args       = args( [ '...' ], [], 0 );
 		$cwd = getcwd();
-		chdir( ensure_dir( SLIC_ROOT_DIR . '/_plugins' ) );
+		// The directory set in .env.slic or .env.slic.local, where a relative one, as `./_plugins`, is in slic, not here.
+		chdir( root() );
+		$plugins_dir = getenv( 'SLIC_BASE_PLUGINS_DIR' ) ?: './_plugins';
+		// slic creates its own default plugins directory, not one it is configured to use.
+		if ( in_array( $plugins_dir, [ './_plugins', root( '_plugins' ) ], true ) ) {
+			ensure_dir( $plugins_dir );
+		}
+		if ( ! is_dir( $plugins_dir ) ) {
+			echo magenta( "The plugins directory {$plugins_dir}, set in SLIC_PLUGINS_DIR, does not exist." . PHP_EOL );
+			exit( 1 );
+		}
+		chdir( $plugins_dir );
 		// Its advice to run `slic use` is noise here; an error still prints, as PHP flushes the buffer on exit.
 		ob_start();
 		include __DIR__ . '/here.php';
@@ -83,7 +94,7 @@ if ( 0 === slic_stacks_count() ) {
 
 		return $stack_id ?? null;
 	} )( $cli_name );
-	echo light_cyan( "Created the default stack: {$stack_id}" . PHP_EOL );
+	echo light_cyan( "Created the stack: {$stack_id}" . PHP_EOL );
 }
 
 // Determine which stack to use

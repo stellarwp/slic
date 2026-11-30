@@ -63,6 +63,44 @@ class UseTest extends BaseTestCase {
 		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'use should use the plugin in the stack it created.' );
 	}
 
+	public function test_use_on_a_fresh_install_uses_a_plugin_in_the_configured_plugins_directory(): void {
+		$pluginsDir = realpath( $this->createTempDir() );
+		mkdir( $pluginsDir . '/custom-plugin' );
+		file_put_contents( $pluginsDir . '/custom-plugin/plugin.php', "/**\n* Plugin Name: Custom Plugin\n*/" );
+		$this->createdStackIds[] = $pluginsDir;
+		// slic 2.x used the plugins directory set in the root .env.slic.local, wherever it ran.
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR={$pluginsDir}\n" );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'use custom-plugin', $this->dockerMockEnv() );
+			$using  = $this->slicExec( 'using' );
+		} finally {
+			unlink( self::slicRoot() . '/.env.slic.local' );
+		}
+
+		$this->assertStringContainsString( 'Using custom-plugin', $output, 'A fresh install should use a plugin in the configured plugins directory.' );
+		$this->assertStringContainsString( 'Using custom-plugin', $using, 'The stack should be the configured plugins directory one.' );
+	}
+
+	public function test_use_on_a_fresh_install_fails_when_the_configured_plugins_directory_cannot_exist(): void {
+		// A file is in the way, so not even slic can create the directory.
+		$file = $this->createTempDir() . '/file';
+		touch( $file );
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR={$file}/plugins\n" );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'use', $this->dockerMockEnv() );
+		} finally {
+			unlink( self::slicRoot() . '/.env.slic.local' );
+		}
+
+		$this->assertStringContainsString( "The plugins directory {$file}/plugins, set in SLIC_PLUGINS_DIR, does not exist.", $output );
+		$registry = self::slicRoot() . '/.env.slic.stacks';
+		$this->assertEmpty( is_file( $registry ) ? json_decode( (string) file_get_contents( $registry ), true ) : [], 'No stack should be registered.' );
+	}
+
 	public function test_use_invalid_target_shows_error(): void {
 		$this->setUpPluginsDir();
 
