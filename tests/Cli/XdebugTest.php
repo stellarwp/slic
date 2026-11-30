@@ -163,6 +163,16 @@ class XdebugTest extends BaseTestCase {
 		);
 	}
 
+	public function test_xdebug_status_with_two_stacks_names_the_stack_it_reports_on(): void {
+		$this->setUpPluginsDir();
+		$stackId = realpath( $this->setUpPluginsDir() );
+
+		$output = $this->slicExec( 'xdebug status' );
+
+		$this->assertStringContainsString( 'XDebug configuration for stack: ' . $stackId, $output );
+		$this->assertStringContainsString( 'Project: slic_' . substr( md5( $stackId ), 0, 8 ), $output );
+	}
+
 	public function test_xdebug_status_shows_current_state(): void {
 		$this->setUpPluginsDir();
 

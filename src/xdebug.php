@@ -58,43 +58,37 @@ function xdebug_status( $stack_id = null ) {
 	}
 
 	// Show current stack information if multi-stack is active
-	if ( function_exists( 'slic_stacks_list' ) ) {
-		$all_stacks = slic_stacks_list();
-		$stack_count = count( $all_stacks );
+	$all_stacks = slic_stacks_list();
+	$stack_count = count( $all_stacks );
 
-		// Helper function to display stack information
-		$display_stack_info = function( $stack_id, $label_prefix = 'Stack' ) {
-			if ( ! function_exists( 'slic_stacks_get' ) ) {
-				echo colorize( '<red>Warning: Stack functions not available.</red>' ) . PHP_EOL;
-				return;
-			}
-			$stack = slic_stacks_get( $stack_id );
-			if ( null !== $stack ) {
-				echo colorize( $label_prefix . ': <yellow>' . $stack_id . '</yellow>' ) . PHP_EOL;
-				echo colorize( 'Project: <light_cyan>' . $stack['project_name'] . '</light_cyan>' ) . PHP_EOL . PHP_EOL;
-			} else {
-				echo colorize( '<red>Warning: Stack ID "' . $stack_id . '" not found.</red>' ) . PHP_EOL;
-				echo colorize( '<yellow>Showing global XDebug settings from .env.slic files.</yellow>' ) . PHP_EOL . PHP_EOL;
-			}
-		};
-
-		if ( $stack_count > 1 ) {
-			// Multiple stacks exist
-			if ( null !== $stack_id ) {
-				// Show which stack we're displaying config for
-				$display_stack_info( $stack_id, 'XDebug configuration for stack' );
-			} else {
-				// No active stack found
-				echo colorize( '<yellow>No active stack found. Showing global XDebug settings from .env.slic files.</yellow>' ) . PHP_EOL . PHP_EOL;
-			}
-		} elseif ( $stack_count === 1 ) {
-			// Single stack - backward compatible display
-			if ( null !== $stack_id ) {
-				$display_stack_info( $stack_id );
-			}
+	// Helper function to display stack information
+	$display_stack_info = function( $stack_id, $label_prefix = 'Stack' ) {
+		$stack = slic_stacks_get( $stack_id );
+		if ( null !== $stack ) {
+			echo colorize( $label_prefix . ': <yellow>' . $stack_id . '</yellow>' ) . PHP_EOL;
+			echo colorize( 'Project: <light_cyan>' . $stack['project_name'] . '</light_cyan>' ) . PHP_EOL . PHP_EOL;
+		} else {
+			echo colorize( '<red>Warning: Stack ID "' . $stack_id . '" not found.</red>' ) . PHP_EOL;
+			echo colorize( '<yellow>Showing global XDebug settings from .env.slic files.</yellow>' ) . PHP_EOL . PHP_EOL;
 		}
-		// If no stacks exist, don't show stack info at all
+	};
+
+	if ( $stack_count > 1 ) {
+		// Multiple stacks exist
+		if ( null !== $stack_id ) {
+			// Show which stack we're displaying config for
+			$display_stack_info( $stack_id, 'XDebug configuration for stack' );
+		} else {
+			// No active stack found
+			echo colorize( '<yellow>No active stack found. Showing global XDebug settings from .env.slic files.</yellow>' ) . PHP_EOL . PHP_EOL;
+		}
+	} elseif ( $stack_count === 1 ) {
+		// Single stack - backward compatible display
+		if ( null !== $stack_id ) {
+			$display_stack_info( $stack_id );
+		}
 	}
+	// If no stacks exist, don't show stack info at all
 
 	echo 'XDebug status is: ' . ( $enabled ? light_cyan( 'on' ) : magenta( 'off' ) ) . PHP_EOL;
 	echo 'Remote host: ' . light_cyan( getenv( 'XDH' ) ) . PHP_EOL;
