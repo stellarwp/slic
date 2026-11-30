@@ -365,9 +365,11 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null ) {
 	}
 
 	// Read the staged PHP version before a project's .env.slic.local can overwrite it.
-	// The staged version may come from the global run file or a stack-specific state file.
-	$run_env_file = ! empty( $stack_run_file ) && is_file( $stack_run_file ) ? $stack_run_file : $run_file;
-	$run_env      = is_file( $run_env_file ) ? read_env_file( $run_env_file ) : [];
+	// The run settings are the global run file's, with the stack's own state file over them, as they were loaded.
+	$run_env = [];
+	foreach ( array_filter( [ $run_file, $stack_run_file ?? '' ], 'is_file' ) as $run_env_file ) {
+		$run_env = array_merge( $run_env, read_env_file( $run_env_file ) );
+	}
 
 	if ( ( $run_env['SLIC_PHP_VERSION_STAGED'] ?? '' ) === '1' && isset( $run_env['SLIC_PHP_VERSION'] ) ) {
 		$staged_php_version = $run_env['SLIC_PHP_VERSION'];
