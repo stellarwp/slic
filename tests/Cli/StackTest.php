@@ -120,6 +120,49 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stack_info_and_list_show_another_stacks_port_when_its_target_moves_the_plugins_directory(): void {
+		// Stack B's plugin sets the XDebug port, and points the plugins directory to another one with the plugin, before B selects it.
+		$stackB = realpath( $this->setUpPluginsDir( 'test-plugin' ) );
+		$moved  = $this->createTempDir();
+		mkdir( $moved . '/test-plugin' );
+		file_put_contents( $stackB . '/test-plugin/.env.slic.local', "XDP=51234\nSLIC_PLUGINS_DIR={$moved}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		// Ask from stack A.
+		$this->setUpPluginsDir( 'other-plugin' );
+
+		$this->assertStringContainsString(
+			'XDebug Port: 51234',
+			$this->slicExec( 'stack info ' . escapeshellarg( $stackB ), $this->dockerMockEnv() ),
+			'stack info B from A should find B\'s target in B\'s own plugins directory.'
+		);
+		$this->assertStringContainsString(
+			'XDebug: 51234',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'stack list from A should find B\'s target in B\'s own plugins directory.'
+		);
+	}
+
+	public function test_stack_info_and_list_show_the_port_another_stacks_plugins_directory_sets(): void {
+		// Stack B has no target: slic reads the .env.slic.local of its plugins directory.
+		$stackB = realpath( $this->setUpPluginsDir( 'test-plugin' ) );
+		file_put_contents( $stackB . '/.env.slic.local', "XDP=51111\n" );
+
+		// Ask from stack A.
+		$this->setUpPluginsDir( 'other-plugin' );
+
+		$this->assertStringContainsString(
+			'XDebug Port: 51111',
+			$this->slicExec( 'stack info ' . escapeshellarg( $stackB ), $this->dockerMockEnv() ),
+			'stack info B from A should read B\'s plugins directory settings.'
+		);
+		$this->assertStringContainsString(
+			'XDebug: 51111',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'stack list from A should read B\'s plugins directory settings.'
+		);
+	}
+
 	public function test_stack_stop_removes_stack(): void {
 		// Create the stack manually to avoid tearDown trying to stop it again.
 		$pluginsDir = Directory::createTemp()

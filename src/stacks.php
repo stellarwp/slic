@@ -1015,39 +1015,18 @@ function slic_stacks_migrate_legacy() {
 	echo colorize( PHP_EOL . "<yellow>✓ Migrated existing slic configuration to multi-stack format.</yellow>" . PHP_EOL );
 	echo colorize( "Your previous configuration has been backed up to .env.slic.run.backup" . PHP_EOL . PHP_EOL );
 
-	// The .env files are not loaded yet: apply the environment 2.x ran Compose in, in its order, then restore this one.
-	$saved_env = getenv();
-	load_env_file( $root_dir . '/.env.slic' );
-	if ( is_file( $root_dir . '/.env.slic.local' ) ) {
-		load_env_file( $root_dir . '/.env.slic.local' );
-	}
-	$configured_mounts = [];
-	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
-		$configured_mounts[ $key ] = getenv( $key );
-	}
-	$configured_mounts['COMPOSER_CACHE_DIR'] = $configured_mounts['COMPOSER_CACHE_DIR'] ?: cache( '/composer' );
-	foreach ( $legacy_env as $key => $value ) {
-		putenv( "{$key}={$value}" );
-	}
-	slic_restore_target_mounts( $legacy_env, $configured_mounts );
-	$target = getenv( 'SLIC_CURRENT_PROJECT' );
-	$target_found = ! $target || slic_target_is_resolvable( $target );
-	if ( $target_found && slic_here_is_site() && $target ) {
-		slic_site_target_environment( $target );
-	}
-	$target_path  = $target_found ? get_project_local_path( null, $stack_id ) : '';
-	$target_found = ! $target || ( $target_path && is_dir( $target_path ) );
-	if ( $target_found && is_file( $target_path . '/.env.slic.local' ) ) {
-		load_env_file( $target_path . '/.env.slic.local' );
-	}
 	// Rewriting a custom Docker endpoint into another command misreads one setting or another: show the settings instead.
-	$docker_settings = [];
-	foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] as $key ) {
-		$value = (string) getenv( $key );
-		if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
-			$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
+	$docker_settings = slic_stacks_in_environment( $legacy_env, $stack_id, static function () {
+		$docker_settings = [];
+		foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] as $key ) {
+			$value = (string) getenv( $key );
+			if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
+				$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
+			}
 		}
-	}
+
+		return $docker_settings;
+	} );
 	// Docker has no record of which Compose project is the 2.x one, so slic does not guess: it says how to find and remove it.
 	$notice = "<yellow>slic 3.0 runs each stack as its own Compose project, so it leaves any slic 2.x containers as they are.</yellow>" . PHP_EOL
 		. 'List the Compose containers, named after their project, with:' . PHP_EOL
@@ -1058,13 +1037,63 @@ function slic_stacks_migrate_legacy() {
 			? 'slic 2.x reached Docker with these settings, so run the commands on that same Docker endpoint:' . PHP_EOL . implode( '', $docker_settings )
 			: '' )
 		. PHP_EOL;
+	echo colorize( $notice );
+
+	return true;
+}
+
+/**
+ * Runs a callback in the environment slic runs a stack in, set up as setup_slic_env() does, then restores this one.
+ *
+ * The .env files load in setup_slic_env()'s order: the root `.env.slic` and `.env.slic.local`, the stack's run settings,
+ * with the target-overridable mounts put back to the stack's own, then the `.env.slic.local` of the stack's target.
+ *
+ * @param array<string,string> $stack_env The stack's run settings: `.env.slic.run` and the stack's state file, in order.
+ * @param string               $stack_id  The stack.
+ * @param callable             $callback  Called with the directory whose `.env.slic.local` was loaded: the target's, or
+ *                                        with no target the plugins, themes or site directory; an empty string if that
+ *                                        cannot be found, as a target that is missing or both a plugin and a theme.
+ *
+ * @return mixed What the callback returns.
+ */
+function slic_stacks_in_environment( array $stack_env, $stack_id, callable $callback ) {
+	$root_dir  = dirname( __DIR__ );
+	$saved_env = getenv();
+
+	load_env_file( $root_dir . '/.env.slic' );
+	if ( is_file( $root_dir . '/.env.slic.local' ) ) {
+		load_env_file( $root_dir . '/.env.slic.local' );
+	}
+	$configured_mounts = [];
+	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
+		$configured_mounts[ $key ] = getenv( $key );
+	}
+	$configured_mounts['COMPOSER_CACHE_DIR'] = $configured_mounts['COMPOSER_CACHE_DIR'] ?: cache( '/composer' );
+	foreach ( $stack_env as $key => $value ) {
+		putenv( "{$key}={$value}" );
+	}
+	slic_restore_target_mounts( $stack_env, $configured_mounts );
+
+	$target       = getenv( 'SLIC_CURRENT_PROJECT' );
+	$target_found = ! $target || slic_target_is_resolvable( $target );
+	if ( $target_found && slic_here_is_site() && $target ) {
+		slic_site_target_environment( $target );
+	}
+	$target_path = $target_found ? (string) get_project_local_path( null, $stack_id ) : '';
+	if ( '' === $target_path || ! is_dir( $target_path ) ) {
+		$target_path = '';
+	} elseif ( is_file( $target_path . '/.env.slic.local' ) ) {
+		load_env_file( $target_path . '/.env.slic.local' );
+	}
+
+	$result = $callback( $target_path );
+
 	foreach ( array_diff_key( getenv(), $saved_env ) as $key => $value ) {
 		putenv( $key );
 	}
 	foreach ( $saved_env as $key => $value ) {
 		putenv( "{$key}={$value}" );
 	}
-	echo colorize( $notice );
 
-	return true;
+	return $result;
 }
