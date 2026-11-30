@@ -146,20 +146,35 @@ class UseTest extends BaseTestCase {
 		);
 	}
 
-	public function test_use_on_a_fresh_install_fails_when_the_configured_plugins_directory_cannot_exist(): void {
-		// A file is in the way, so not even slic can create the directory.
-		$file = $this->createTempDir() . '/file';
-		touch( $file );
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR={$file}/plugins\n" );
+	/**
+	 * Configured plugins directories that cannot be a directory, relative to a temporary directory holding a regular file.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public static function unusablePluginsDirProvider(): array {
+		return [
+			// A file is in the way, so not even slic can create the directory.
+			'a file in the way of the directory' => [ 'file/plugins' ],
+			'the directory is a file'            => [ 'file' ],
+		];
+	}
+
+	#[DataProvider( 'unusablePluginsDirProvider' )]
+	public function test_use_on_a_fresh_install_fails_when_the_configured_plugins_directory_cannot_exist( string $relative_dir ): void {
+		$tempDir = $this->createTempDir();
+		touch( $tempDir . '/file' );
+		$pluginsDir = "{$tempDir}/{$relative_dir}";
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR={$pluginsDir}\n" );
 		chdir( $this->createTempDir() );
 
 		try {
-			$output = $this->slicExec( 'use', $this->dockerMockEnv() );
+			$output = $this->slicExec( 'use; echo "exit=$?"', $this->dockerMockEnv() );
 		} finally {
 			unlink( self::slicRoot() . '/.env.slic.local' );
 		}
 
-		$this->assertStringContainsString( "The plugins directory {$file}/plugins, set in SLIC_PLUGINS_DIR, does not exist.", $output );
+		$this->assertStringContainsString( "The plugins directory {$pluginsDir}, set in SLIC_PLUGINS_DIR, does not exist.", $output );
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'The command should fail.' );
 		$registry = self::slicRoot() . '/.env.slic.stacks';
 		$this->assertEmpty( is_file( $registry ) ? json_decode( (string) file_get_contents( $registry ), true ) : [], 'No stack should be registered.' );
 	}

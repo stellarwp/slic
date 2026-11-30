@@ -76,11 +76,11 @@ if ( 0 === slic_stacks_count() ) {
 		$cwd = getcwd();
 		// The configured directory, not a target's override, resolved and created as setup_slic_env() does; empty when it cannot be.
 		$plugins_dir = ensure_dir( getenv( 'SLIC_BASE_PLUGINS_DIR' ) ?: root( '_plugins' ) );
-		if ( ! $plugins_dir ) {
+		// ensure_dir() returns a regular file's path too: `here` must not register the working directory instead.
+		if ( ! $plugins_dir || ! is_dir( $plugins_dir ) || ! chdir( $plugins_dir ) ) {
 			echo magenta( 'The plugins directory ' . getenv( 'SLIC_BASE_PLUGINS_DIR' ) . ', set in SLIC_PLUGINS_DIR, does not exist.' . PHP_EOL );
 			exit( 1 );
 		}
-		chdir( $plugins_dir );
 		// Its advice to run `slic use` is noise here; an error still prints, as PHP flushes the buffer on exit.
 		ob_start();
 		include __DIR__ . '/here.php';
