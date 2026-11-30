@@ -22,6 +22,27 @@ class PHPVersionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_php_version_reads_the_runtime_version_of_the_stack_over_the_global_one(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'php-version set 8.3 -y', $this->dockerMockEnv() );
+
+		// A stale value in the global run file, as one set before the stack existed leaves there.
+		$globalRunFile = self::slicRoot() . '/.env.slic.run';
+		$previous      = is_file( $globalRunFile ) ? file_get_contents( $globalRunFile ) : null;
+		file_put_contents( $globalRunFile, "SLIC_PHP_VERSION=8.1\n" );
+		try {
+			$output = $this->slicExec( 'php-version' );
+		} finally {
+			null === $previous ? unlink( $globalRunFile ) : file_put_contents( $globalRunFile, $previous );
+		}
+
+		$this->assertStringContainsString(
+			'PHP version currently set to 8.3',
+			$output,
+			'The php-version command should report the version the stack runs, not a stale global one.'
+		);
+	}
+
 	public function test_php_version_set_with_skip_rebuild_stages_version(): void {
 		$this->setUpPluginsDir();
 

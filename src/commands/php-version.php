@@ -64,12 +64,12 @@ if ( in_array( $sub_command, [ 'set', 'reset' ] ) ) {
 	}
 }
 
-// Read .env.slic.run to get runtime value.
-$run_env_file    = root( '/.env.slic.run' );
+// Read .env.slic.run, then the current stack's settings over it, to get the runtime value.
 $runtime_version = null;
-if ( file_exists( $run_env_file ) ) {
-	$run_env         = read_env_file( $run_env_file );
-	$runtime_version = $run_env['SLIC_PHP_VERSION'] ?? null;
+foreach ( [ root( '/.env.slic.run' ), get_stack_env_file( slic_current_stack() ) ] as $run_env_file ) {
+	if ( file_exists( $run_env_file ) ) {
+		$runtime_version = read_env_file( $run_env_file )['SLIC_PHP_VERSION'] ?? $runtime_version;
+	}
 }
 
 $php_message = "PHP version currently set to <yellow>$current_version</yellow>";
