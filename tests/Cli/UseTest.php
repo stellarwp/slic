@@ -18,6 +18,25 @@ class UseTest extends BaseTestCase {
 		);
 	}
 
+	public function test_use_on_a_fresh_install_uses_a_plugin_in_the_default_plugins_directory(): void {
+		$pluginDir = self::slicRoot() . '/_plugins/fresh-plugin';
+		mkdir( $pluginDir, 0777, true );
+		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Fresh Plugin\n*/" );
+		$this->createdStackIds[] = realpath( self::slicRoot() . '/_plugins' );
+		// `./_plugins` in .env.slic is relative to the directory slic runs in.
+		chdir( self::slicRoot() );
+
+		try {
+			$output = $this->slicExec( 'use fresh-plugin', $this->dockerMockEnv() );
+		} finally {
+			unlink( $pluginDir . '/plugin.php' );
+			rmdir( $pluginDir );
+		}
+
+		$this->assertStringNotContainsString( 'No slic stack found', $output, 'A fresh install should not need `slic here` to use a plugin in _plugins.' );
+		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'A fresh install should use a plugin in the default _plugins directory.' );
+	}
+
 	public function test_use_invalid_target_shows_error(): void {
 		$this->setUpPluginsDir();
 

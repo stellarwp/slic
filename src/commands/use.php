@@ -66,6 +66,20 @@ if ( $target === false && tui_is_tty() ) {
 	}
 }
 
+// A fresh install has no stack: set up the default _plugins one, as `slic here reset` does, as slic 2.x needed no `here`.
+if ( 0 === slic_stacks_count() ) {
+	( static function ( $cli_name ) {
+		$is_help    = false;
+		$subcommand = 'here';
+		$args       = args( [ '...' ], [ 'reset' ], 0 );
+		// Its advice to run `slic use` is noise here; an error still prints, as PHP flushes the buffer on exit.
+		ob_start();
+		include __DIR__ . '/here.php';
+		ob_end_clean();
+	} )( $cli_name );
+	echo light_cyan( 'Created the default stack: ' . slic_current_stack() . PHP_EOL );
+}
+
 // Determine which stack to use
 $stack_id = slic_current_stack_or_fail( "Cannot switch target without an active stack." );
 
