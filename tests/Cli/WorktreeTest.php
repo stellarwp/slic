@@ -1232,6 +1232,47 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertFileDoesNotExist( $worktreeDir . '/codeception.slic.yml', 'Initializing a worktree with another branch should write nothing.' );
 	}
 
+	public function test_worktree_merge_refuses_a_worktree_with_uncommitted_changes(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->commitFile( $worktreeDir, 'feature.txt', 'feature' );
+		file_put_contents( $worktreeDir . '/wip.txt', 'unsaved work' );
+
+		try {
+			$output = $this->slicExec( 'worktree merge feature-x -y; echo "exit=$?"', $this->dockerMockEnv() );
+			$wip    = @file_get_contents( $worktreeDir . '/wip.txt' );
+			$branch = $this->git( $pluginDir, 'branch --list feature-x' );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Merging a worktree with uncommitted changes should fail.' );
+		$this->assertStringContainsString( 'Worktree has uncommitted changes', $output, 'The failure should say why.' );
+		$this->assertSame( 'unsaved work', $wip, 'The uncommitted file should be kept.' );
+		$this->assertStringContainsString( 'feature-x', $branch, 'The branch should not be deleted.' );
+	}
+
+	public function test_worktree_remove_keeps_a_worktree_with_uncommitted_changes_when_discarding_is_declined(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		file_put_contents( $worktreeDir . '/wip.txt', 'unsaved work' );
+
+		try {
+			$output = $this->slicExec( 'worktree remove feature-x', $this->dockerMockLogEnv(), "n\n" );
+			$wip    = @file_get_contents( $worktreeDir . '/wip.txt' );
+			$list   = $this->slicExec( 'worktree list', $this->dockerMockEnv() );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'These changes will be LOST', $output, 'Remove should warn before discarding uncommitted changes.' );
+		$this->assertSame( 'unsaved work', $wip, 'Declining should keep the uncommitted file.' );
+		$this->assertStringContainsString( 'Branch: feature-x', $list, 'Declining should keep the worktree stack registered.' );
+		$this->assertDockerCalled( '# down #', 'Declining should not bring the stack down.', false );
+	}
+
 	private function setUpGitPluginStack(): string {
 		$pluginDir = $this->setUpPluginsDir() . '/test-plugin';
 		$this->initGitRepository( $pluginDir );
