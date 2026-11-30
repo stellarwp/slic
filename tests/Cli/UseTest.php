@@ -120,6 +120,26 @@ class UseTest extends BaseTestCase {
 		$this->assertStringContainsString( 'Using custom-plugin', $using, 'The stack should be the configured plugins directory one.' );
 	}
 
+	public function test_use_on_a_fresh_install_uses_a_relative_configured_plugins_directory_in_the_working_directory(): void {
+		$cwd = realpath( $this->createTempDir() );
+		mkdir( $cwd . '/plugins/relative-plugin', 0777, true );
+		file_put_contents( $cwd . '/plugins/relative-plugin/plugin.php', "/**\n* Plugin Name: Relative Plugin\n*/" );
+		$this->createdStackIds[] = $cwd . '/plugins';
+		// slic 2.x resolved a relative SLIC_PLUGINS_DIR from the directory it ran in.
+		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR=./plugins\n" );
+		chdir( $cwd );
+
+		try {
+			$output = $this->slicExec( 'use relative-plugin', $this->dockerMockEnv() );
+			$using  = $this->slicExec( 'using' );
+		} finally {
+			unlink( self::slicRoot() . '/.env.slic.local' );
+		}
+
+		$this->assertStringContainsString( "Using relative-plugin in stack: {$cwd}/plugins", $output );
+		$this->assertStringContainsString( 'Using relative-plugin', $using );
+	}
+
 	public function test_use_on_a_fresh_install_fails_when_the_configured_plugins_directory_cannot_exist(): void {
 		// A file is in the way, so not even slic can create the directory.
 		$file = $this->createTempDir() . '/file';
