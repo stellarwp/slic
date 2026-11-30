@@ -141,6 +141,19 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_only_candidates_that_start_with_the_word_complete(): void {
+		foreach ( [
+			[ [ 'slic', 'xde' ], 1, 'xdebug' ],
+			[ [ 'slic', 'debug', 'of' ], 2, 'off' ],
+			[ [ 'slic', 'xdebug', 'st' ], 2, 'status' ],
+			[ [ 'slic', 'php-version', 'set', '8.3' ], 3, '8.3' ],
+			[ [ 'slic', 'worktree', 'me' ], 2, 'merge' ],
+			[ [ 'slic', 'stack', 'in' ], 2, 'info' ],
+		] as [ $words, $cword, $expected ] ) {
+			$this->assertSame( $expected, $this->complete( $words, $cword ), 'Only the candidates that start with the word should complete: ' . implode( ' ', $words ) );
+		}
+	}
+
 	public function test_a_leading_quiet_flag_does_not_hide_the_command(): void {
 		$this->assertContains(
 			'list',

@@ -29,19 +29,11 @@ class ToggleCompleter {
 	private const OPTIONS = [ 'on', 'off', 'status' ];
 
 	/**
-	 * Gets toggle option completions, optionally filtered by a prefix.
+	 * Gets toggle option completions.
 	 *
-	 * @param string $prefix Optional prefix to filter options.
-	 *
-	 * @return array List of matching options.
+	 * @return array List of options.
 	 */
-	public function get_completions( string $prefix = '' ): array {
-		if ( empty( $prefix ) ) {
-			return self::OPTIONS;
-		}
-
-		return array_filter( self::OPTIONS, function( $option ) use ( $prefix ) {
-			return strpos( $option, $prefix ) === 0;
-		} );
+	public function get_completions(): array {
+		return self::OPTIONS;
 	}
 }

@@ -49,7 +49,7 @@ class XdebugCompleter {
 		// This happens when: no words left, or the first word is empty (trailing space), or we're still typing the first word
 		if ( count( $words ) === 0 || empty( $words[0] ) || ( count( $words ) === 1 && $words[0] === $current_word ) ) {
 			// Return all options
-			return $this->filter_by_prefix( self::OPTIONS, $current_word );
+			return self::OPTIONS;
 		}
 
 		// If we have an option that requires a value, no further completion
@@ -60,23 +60,5 @@ class XdebugCompleter {
 
 		// No further completions needed
 		return [];
-	}
-
-	/**
-	 * Filters an array of items by a prefix.
-	 *
-	 * @param array  $items  The items to filter.
-	 * @param string $prefix The prefix to match.
-	 *
-	 * @return array Filtered items.
-	 */
-	private function filter_by_prefix( array $items, string $prefix ): array {
-		if ( empty( $prefix ) ) {
-			return $items;
-		}
-
-		return array_filter( $items, function( $item ) use ( $prefix ) {
-			return strpos( $item, $prefix ) === 0;
-		} );
 	}
 }

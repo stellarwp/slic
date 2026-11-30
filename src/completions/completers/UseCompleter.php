@@ -47,22 +47,12 @@ class UseCompleter {
 	}
 
 	/**
-	 * Gets target completions, optionally filtered by a prefix.
+	 * Gets target completions.
 	 *
-	 * @param string $prefix Optional prefix to filter targets.
-	 *
-	 * @return array List of matching targets and subdirectories.
+	 * @return array List of targets and subdirectories.
 	 */
-	public function get_completions( string $prefix = '' ): array {
-		$targets = $this->get_targets();
-
-		if ( empty( $prefix ) ) {
-			return $targets;
-		}
-
-		return array_filter( $targets, function( $target ) use ( $prefix ) {
-			return strpos( $target, $prefix ) === 0;
-		} );
+	public function get_completions(): array {
+		return $this->get_targets();
 	}
 
 	/**

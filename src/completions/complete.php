@@ -136,30 +136,19 @@ if ( $completing_stack_option ) {
 	require_once dirname( dirname( __DIR__ ) ) . '/src/stacks.php';
 	$stacks = \StellarWP\Slic\slic_stacks_list();
 	if ( is_array( $stacks ) ) {
-		$stack_paths = array_keys( $stacks );
+		$completions = array_keys( $stacks );
 		// If current word has --stack= prefix, we need to preserve it
 		if ( strpos( $current_word, '--stack=' ) === 0 ) {
-			$prefix = $unquote( substr( $current_word, strlen( '--stack=' ) ) );
-			$stack_paths = array_filter( $stack_paths, function( $path ) use ( $prefix ) {
-				return empty( $prefix ) || strpos( $path, $prefix ) === 0;
-			} );
 			// Prepend --stack= to each path
 			$completions = array_map( function( $path ) {
 				return '--stack=' . $path;
-			}, $stack_paths );
-		} else {
-			// For "--stack <path>" format, just return the paths
-			$prefix = $unquote( $current_word );
-			$completions = array_filter( $stack_paths, function( $path ) use ( $prefix ) {
-				return empty( $prefix ) || strpos( $path, $prefix ) === 0;
-			} );
+			}, $completions );
 		}
 	}
 } elseif ( $current_word_index === 0 ) {
 	// Complete top-level commands
-	// CommandCompleter already filters by prefix, so no need for additional filtering
 	$completer = new CommandCompleter();
-	$completions = $completer->get_completions( $current_word );
+	$completions = $completer->get_completions();
 } else {
 	// Delegate to specific completers based on the command; slic_current_stack() reads $SLIC_STACK_OVERRIDE.
 	$command = $words[0] ?? '';
@@ -168,7 +157,7 @@ if ( $completing_stack_option ) {
 	switch ( $command ) {
 		case 'use':
 			$completer = new UseCompleter( new CompletionCache() );
-			$completions = $completer->get_completions( $current_word );
+			$completions = $completer->get_completions();
 			break;
 
 		case 'stack':
@@ -179,7 +168,7 @@ if ( $completing_stack_option ) {
 		case 'airplane-mode':
 			// airplane-mode reads any argument but on as off, so it has no status.
 			$completer = new ToggleCompleter();
-			$completions = array_diff( $completer->get_completions( $current_word ), [ 'status' ] );
+			$completions = array_diff( $completer->get_completions(), [ 'status' ] );
 			break;
 
 		case 'build-prompt':
@@ -188,7 +177,7 @@ if ( $completing_stack_option ) {
 		case 'debug':
 		case 'interactive':
 			$completer = new ToggleCompleter();
-			$completions = $completer->get_completions( $current_word );
+			$completions = $completer->get_completions();
 			break;
 
 		case 'xdebug':
@@ -212,6 +201,12 @@ if ( $completing_stack_option ) {
 			break;
 	}
 }
+
+// Keep the completions that start with the current word as the shell reads it, without its quotes and backslashes.
+$prefix      = $unquote( $current_word );
+$completions = array_filter( $completions, static function ( $completion ) use ( $prefix ) {
+	return strpos( $completion, $prefix ) === 0;
+} );
 
 // Output completions, one per line, so a completion can contain spaces
 ob_end_clean();

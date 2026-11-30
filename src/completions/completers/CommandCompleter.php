@@ -16,22 +16,12 @@ namespace StellarWP\Slic\Completions;
  */
 class CommandCompleter {
 	/**
-	 * Gets command completions, optionally filtered by a prefix.
+	 * Gets command completions.
 	 *
-	 * @param string $prefix Optional prefix to filter commands.
-	 *
-	 * @return array List of matching commands.
+	 * @return array List of commands.
 	 */
-	public function get_completions( string $prefix = '' ): array {
-		$commands = $this->scan_commands();
-
-		if ( empty( $prefix ) ) {
-			return $commands;
-		}
-
-		return array_filter( $commands, function( $command ) use ( $prefix ) {
-			return strpos( $command, $prefix ) === 0;
-		} );
+	public function get_completions(): array {
+		return $this->scan_commands();
 	}
 
 	/**
