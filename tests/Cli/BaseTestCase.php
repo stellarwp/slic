@@ -32,6 +32,8 @@ abstract class BaseTestCase extends TestCase {
 		parent::setUpBeforeClass();
 		self::$dockerMockBin = dirname( __DIR__ ) . '/_support/bin/docker-mock';
 		self::$gitMockDir = dirname( __DIR__ ) . '/_support/bin/git-mock-dir';
+		// A SLIC_STACK exported in the developer's shell would select the stack of every slic the tests run; a test sets its own.
+		putenv( 'SLIC_STACK' );
 	}
 
 	/**
