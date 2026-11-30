@@ -10,7 +10,7 @@ namespace StellarWP\Slic\Completions;
 /**
  * Class UseCompleter
  *
- * Returns the list of valid targets (plugins, themes, site) and their subdirectories
+ * Returns the list of valid targets (plugins, themes, site and the allowed plugin subdirectories)
  * for the 'use' command. Results are cached for 5 minutes as the filesystem can change.
  *
  * @package StellarWP\Slic\Completions
@@ -83,11 +83,7 @@ class UseCompleter {
 	}
 
 	/**
-	 * Scans the filesystem to find all available targets and subdirectories.
-	 *
-	 * This includes:
-	 * - All valid targets from get_valid_targets() (plugins, themes, site)
-	 * - Subdirectories within plugins that contain composer.json or standard test directories
+	 * Scans the filesystem to find the targets `slic use` accepts: plugins, themes, site and the allowed plugin sub-folders.
 	 *
 	 * @return array List of target names and subdirectories in "plugin/subdir" format.
 	 */
@@ -102,109 +98,7 @@ class UseCompleter {
 		\StellarWP\Slic\setup_slic_env( $slic_root );
 		ob_end_clean();
 
-		// Get base targets (plugins, themes, site)
-		$base_targets = \StellarWP\Slic\get_valid_targets( true );
-		if ( ! is_array( $base_targets ) ) {
-			$base_targets = [];
-		}
-
-		$all_targets = $base_targets;
-
-		// For each plugin target, scan for valid subdirectories
-		foreach ( $base_targets as $target ) {
-			// Skip 'site'; themes have no plugin directory, so scan_plugin_subdirectories() skips them.
-			if ( $target === 'site' ) {
-				continue;
-			}
-
-			$subdirs = $this->scan_plugin_subdirectories( $target );
-			foreach ( $subdirs as $subdir ) {
-				$all_targets[] = $target . '/' . $subdir;
-			}
-		}
-
-		sort( $all_targets, SORT_NATURAL );
-
-		return $all_targets;
-	}
-
-	/**
-	 * Scans a plugin directory for valid subdirectories.
-	 *
-	 * A subdirectory is considered valid if it contains:
-	 * - A composer.json file, OR
-	 * - Standard test directories (tests/, tests/wpunit/, etc.)
-	 *
-	 * @param string $plugin_name The plugin name/directory.
-	 *
-	 * @return array List of valid subdirectory names.
-	 */
-	private function scan_plugin_subdirectories( string $plugin_name ): array {
-		// Get the plugins directory using slic's plugin directory resolution
-		$plugin_dir = \StellarWP\Slic\slic_plugins_dir( $plugin_name );
-
-		if ( ! is_dir( $plugin_dir ) ) {
-			return [];
-		}
-
-		$subdirs = [];
-		$entries = @scandir( $plugin_dir );
-
-		if ( false === $entries ) {
-			return [];
-		}
-
-		foreach ( $entries as $entry ) {
-			// Skip hidden files, . and ..
-			if ( $entry[0] === '.' ) {
-				continue;
-			}
-
-			$full_path = $plugin_dir . '/' . $entry;
-
-			// Must be a directory
-			if ( ! is_dir( $full_path ) ) {
-				continue;
-			}
-
-			// Check if it's a valid subdirectory
-			if ( $this->is_valid_subdirectory( $full_path ) ) {
-				$subdirs[] = $entry;
-			}
-		}
-
-		sort( $subdirs, SORT_NATURAL );
-
-		return $subdirs;
-	}
-
-	/**
-	 * Checks if a subdirectory is valid for the 'use' command.
-	 *
-	 * A subdirectory is valid if it contains:
-	 * - A composer.json file, OR
-	 * - A tests/ directory with standard test structure
-	 *
-	 * @param string $dir_path Full path to the subdirectory.
-	 *
-	 * @return bool True if valid, false otherwise.
-	 */
-	private function is_valid_subdirectory( string $dir_path ): bool {
-		// Check for composer.json
-		if ( file_exists( $dir_path . '/composer.json' ) ) {
-			return true;
-		}
-
-		// Check for tests directory
-		if ( is_dir( $dir_path . '/tests' ) ) {
-			return true;
-		}
-
-		// Check for codeception.yml (alternative test setup)
-		if ( file_exists( $dir_path . '/codeception.yml' ) ) {
-			return true;
-		}
-
-		return false;
+		// The same list `slic use` validates a target against.
+		return \StellarWP\Slic\get_valid_targets( true );
 	}
 }

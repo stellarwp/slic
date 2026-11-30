@@ -121,15 +121,17 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
-	public function test_use_completes_the_sub_folders_of_a_plugin_with_theme_in_its_name(): void {
+	public function test_use_completes_only_the_sub_folders_use_accepts(): void {
 		$pluginsDir = $this->setUpPluginsDir( 'theme-my-login' );
-		mkdir( $pluginsDir . '/theme-my-login/lib' );
-		touch( $pluginsDir . '/theme-my-login/lib/composer.json' );
+		foreach ( [ 'common', 'lib' ] as $subfolder ) {
+			mkdir( $pluginsDir . '/theme-my-login/' . $subfolder );
+			touch( $pluginsDir . '/theme-my-login/' . $subfolder . '/composer.json' );
+		}
 
-		$this->assertContains(
-			'theme-my-login/lib',
-			explode( "\n", $this->complete( [ 'slic', 'use', '' ], 2 ) ),
-			'A plugin with "theme" in its name is still a plugin, so its sub-folders should complete.'
+		$this->assertSame(
+			'theme-my-login/common',
+			$this->complete( [ 'slic', 'use', 'theme-my-login/' ], 2 ),
+			'use accepts only the common sub-folder of a plugin, so only that one should complete, and once.'
 		);
 	}
 
@@ -222,14 +224,13 @@ class CompletionTest extends BaseTestCase {
 
 	public function test_bash_does_not_run_commands_found_in_candidates(): void {
 		$pluginsDir = $this->setUpPluginsDir( 'test-plugin' );
-		mkdir( $pluginsDir . '/test-plugin/$(touch slic-pwned)' );
-		touch( $pluginsDir . '/test-plugin/$(touch slic-pwned)/composer.json' );
+		mkdir( $pluginsDir . '/$(touch slic-pwned)' );
 
 		$completions = $this->completeInBash( [ 'slic', 'use', '' ], 2 );
 
 		$this->assertFileDoesNotExist( $pluginsDir . '/slic-pwned', 'A candidate should never be run as a command.' );
 		$this->assertContains( 'test-plugin', $completions, 'Plain candidates should still complete.' );
-		$this->assertContains( 'test-plugin/\$\(touch\ slic-pwned\)', $completions, 'An unusual candidate should complete escaped.' );
+		$this->assertContains( '\$\(touch\ slic-pwned\)', $completions, 'An unusual candidate should complete escaped.' );
 	}
 
 	public function test_fish_completes_the_word_under_the_cursor(): void {
