@@ -108,8 +108,8 @@ if ( null !== $SLIC_STACK_OVERRIDE ) {
 		}
 	}
 
-	// Convert to absolute path if relative
-	if ( '/' !== $SLIC_STACK_OVERRIDE[0] ) {
+	// Convert to absolute path if relative: a Windows drive (C:\, C:/) or UNC (\\server) path is absolute too.
+	if ( '/' !== $SLIC_STACK_OVERRIDE[0] && ! preg_match( '/^(?:[A-Za-z]:[\\\\\/]|\\\\\\\\)/', $SLIC_STACK_OVERRIDE ) ) {
 		$SLIC_STACK_OVERRIDE = getcwd() . '/' . $SLIC_STACK_OVERRIDE;
 	}
 

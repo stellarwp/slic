@@ -2,9 +2,29 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use StellarWP\Slic\Test\Support\Factories\Directory;
 
 class StackOptionTest extends BaseTestCase {
+
+	public static function windowsAbsoluteStackProvider(): array {
+		return [
+			'drive path'                => [ 'C:\\Projects\\plugins@feature-x' ],
+			'drive path, forward slash' => [ 'C:/Projects/plugins@feature-x' ],
+			'UNC path'                  => [ '\\\\server\\share\\plugins@feature-x' ],
+		];
+	}
+
+	#[DataProvider( 'windowsAbsoluteStackProvider' )]
+	public function test_stack_option_does_not_prefix_a_windows_absolute_path_with_the_current_directory( string $stack ): void {
+		$this->setUpPluginsDir();
+
+		$this->assertStringContainsString(
+			"\n{$stack} is not a registered stack",
+			$this->slicExec( '--stack=' . escapeshellarg( $stack ) . ' using', $this->dockerMockEnv() ),
+			'A drive or UNC path is absolute, so the current directory should not be put in front of it.'
+		);
+	}
 
 	public function test_stack_option_accepts_an_existing_path_that_contains_an_at_sign(): void {
 		$path = $this->setUpPluginsDir( 'test-plugin', '/slic-test@stack-' . uniqid( '', true ) );
