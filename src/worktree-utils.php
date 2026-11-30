@@ -499,6 +499,19 @@ function slic_worktree_find_dir( $base_stack_id, $target, $branch, $worktree_dir
 }
 
 /**
+ * Returns the command that lists the uncommitted changes in a worktree, one per line.
+ *
+ * Changes inside submodules are listed even when `submodule.<name>.ignore` hides them from plain `git status`.
+ *
+ * @param string $worktree_path The path to the worktree directory.
+ *
+ * @return string The shell command, with its errors redirected to its output.
+ */
+function slic_worktree_status_command( $worktree_path ) {
+	return 'git -C ' . escapeshellarg( $worktree_path ) . ' status --porcelain --untracked-files=all --ignore-submodules=none 2>&1';
+}
+
+/**
  * Removes a git worktree without discarding changes saved in it since slic last checked it.
  *
  * Git removes a worktree with submodules only with `--force`, clean or not: a clean one is then forced.
@@ -523,7 +536,7 @@ function slic_worktree_remove( $target_path, $worktree_path, $discard, &$output 
 
 	$is_clean = static function () use ( $worktree_path, &$output ) {
 		$output = [];
-		exec( 'git -C ' . escapeshellarg( $worktree_path ) . ' status --porcelain 2>&1', $status_output, $status );
+		exec( slic_worktree_status_command( $worktree_path ), $status_output, $status );
 
 		if ( 0 !== $status ) {
 			$output = array_merge( [ 'Cannot check the worktree for uncommitted changes:' ], $status_output );

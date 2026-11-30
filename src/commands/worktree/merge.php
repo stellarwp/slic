@@ -168,9 +168,7 @@ if ($base_branch === '' || $base_branch === 'HEAD') {
 
 // Check for uncommitted changes in the worktree
 if (is_dir($worktree_full_path)) {
-    chdir($worktree_full_path);
-    exec('git status --porcelain 2>&1', $status_output, $status_code);
-    chdir($original_cwd);
+    exec(slic_worktree_status_command($worktree_full_path), $status_output, $status_code);
 
     if ($status_code === 0 && !empty($status_output)) {
         echo "Error: Worktree has uncommitted changes:\n";

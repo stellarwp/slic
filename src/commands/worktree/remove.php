@@ -80,11 +80,7 @@ if (!$is_registered && $git_worktree_exists) {
 // Pre-removal validation: Check for uncommitted changes; -y or approval here allows discarding them
 $discard = $force_yes;
 if ($git_worktree_exists && is_dir($worktree_full_path)) {
-    $original_cwd = getcwd();
-    chdir($worktree_full_path);
-
-    exec('git status --porcelain 2>&1', $status_output, $status_code);
-    chdir($original_cwd);
+    exec(slic_worktree_status_command($worktree_full_path), $status_output, $status_code);
 
     if ($status_code !== 0) {
         echo "Error: Cannot check the worktree for uncommitted changes:\n";

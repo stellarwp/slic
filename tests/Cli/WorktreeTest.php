@@ -1341,6 +1341,50 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDirectoryDoesNotExist( $worktreeDir, 'The worktree directory should be removed.' );
 	}
 
+	public function test_worktree_merge_keeps_a_change_in_a_submodule_git_status_is_set_to_ignore(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->addSubmodule( $pluginDir );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->git( $worktreeDir, '-c protocol.file.allow=always submodule update -q --init' );
+		$this->commitFile( $worktreeDir, 'feature.txt', 'feature' );
+		// A common setup: plain `git status` then reports no changes inside the submodule.
+		$this->git( $pluginDir, 'config submodule.common.ignore dirty' );
+		file_put_contents( $worktreeDir . '/common/README.md', 'unsaved work' );
+
+		try {
+			$output = $this->slicExec( 'worktree merge feature-x -y; echo "exit=$?"', $this->dockerMockEnv() );
+			$wip    = @file_get_contents( $worktreeDir . '/common/README.md' );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Merging a worktree with a change in a submodule should fail.' );
+		$this->assertStringContainsString( 'Worktree has uncommitted changes', $output, 'The failure should say why.' );
+		$this->assertSame( 'unsaved work', $wip, 'The change in the submodule should be kept.' );
+	}
+
+	public function test_worktree_remove_warns_about_a_change_in_a_submodule_git_status_is_set_to_ignore(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->addSubmodule( $pluginDir );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->git( $worktreeDir, '-c protocol.file.allow=always submodule update -q --init' );
+		$this->git( $pluginDir, 'config submodule.common.ignore dirty' );
+		file_put_contents( $worktreeDir . '/common/README.md', 'unsaved work' );
+
+		try {
+			$output = $this->slicExec( 'worktree remove feature-x', $this->dockerMockLogEnv(), "n\n" );
+			$wip    = @file_get_contents( $worktreeDir . '/common/README.md' );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'These changes will be LOST', $output, 'Remove should warn before discarding a change in a submodule.' );
+		$this->assertSame( 'unsaved work', $wip, 'Declining should keep the change in the submodule.' );
+		$this->assertDockerCalled( '# down #', 'Declining should not bring the stack down.', false );
+	}
+
 	public function test_worktree_remove_keeps_a_worktree_whose_changes_git_cannot_check(): void {
 		$pluginDir   = $this->setUpGitPluginStack();
 		$worktreeDir = $pluginDir . '-feature-x';
