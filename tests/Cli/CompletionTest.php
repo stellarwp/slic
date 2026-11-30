@@ -2,6 +2,7 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class CompletionTest extends BaseTestCase {
 
@@ -478,6 +479,31 @@ class CompletionTest extends BaseTestCase {
 			$bashrc,
 			'The .bashrc file should remain untouched after cancellation.'
 		);
+	}
+
+	#[DataProvider( 'rcShellProvider' )]
+	public function test_completion_install_writes_the_snippet_the_instructions_print( string $shell, string $rcFile ): void {
+		$tempHome = $this->createTempDir();
+		file_put_contents( $tempHome . '/' . $rcFile, '' );
+		$env = [ 'HOME' => $tempHome, 'ZDOTDIR' => '', 'SHELL' => '/bin/' . $shell ];
+
+		$instructions = $this->slicExec( 'completion', $env );
+		$this->slicExec( "completion install {$shell}", $env, "yes\n" );
+
+		$this->assertMatchesRegularExpression( '/^# slic completions$.*^fi$/ms', $instructions );
+		preg_match( '/^# slic completions$.*^fi$/ms', $instructions, $snippet );
+		$this->assertStringContainsString(
+			$snippet[0],
+			file_get_contents( $tempHome . '/' . $rcFile ),
+			'Install should write the same snippet the instructions print.'
+		);
+	}
+
+	public static function rcShellProvider(): array {
+		return [
+			'bash' => [ 'bash', '.bashrc' ],
+			'zsh'  => [ 'zsh', '.zshrc' ],
+		];
 	}
 
 	public function test_completion_install_fish_confirm_creates_symlink(): void {

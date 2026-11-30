@@ -118,6 +118,30 @@ function get_completion_script_path( $shell ) {
 }
 
 /**
+ * Returns the block the installer appends to the shell rc file and the instructions print.
+ *
+ * @param string $shell The shell type (bash or zsh).
+ *
+ * @return string The rc file snippet, newline-terminated.
+ */
+function get_rc_snippet( $shell ) {
+	$load = 'bash' === $shell
+		? "    source \"\$(dirname \"\$_slic_path\")/completions/bash/slic.bash\"\n"
+		: "    fpath=(\"\$(dirname \"\$_slic_path\")/completions/zsh\" \$fpath)\n    autoload -Uz compinit && compinit\n";
+
+	return "# slic completions\n"
+		. "if command -v slic &> /dev/null; then\n"
+		. "    _slic_path=\$(command -v slic 2>/dev/null)\n"
+		. "    while [[ -L \"\$_slic_path\" ]]; do\n"
+		. "        _slic_link=\$(readlink \"\$_slic_path\")\n"
+		. "        [[ \"\$_slic_link\" == /* ]] || _slic_link=\"\$(dirname \"\$_slic_path\")/\$_slic_link\"\n"
+		. "        _slic_path=\$_slic_link\n"
+		. "    done\n"
+		. $load
+		. "fi\n";
+}
+
+/**
  * Displays installation instructions for a specific shell.
  *
  * @param string $shell The shell type (bash, zsh, fish).
@@ -130,31 +154,12 @@ function show_install_instructions( $shell ) {
 	switch ( $shell ) {
 		case 'bash':
 			echo colorize( "Add the following to your <light_cyan>~/.bashrc</light_cyan> or <light_cyan>~/.bash_profile</light_cyan>:" . PHP_EOL . PHP_EOL );
-			echo colorize( "<light_cyan># slic completions</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>if command -v slic &> /dev/null; then</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    _slic_path=\$(command -v slic 2>/dev/null)</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    while [[ -L \"\$_slic_path\" ]]; do</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        _slic_link=\$(readlink \"\$_slic_path\")</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        [[ \"\$_slic_link\" == /* ]] || _slic_link=\"\$(dirname \"\$_slic_path\")/\$_slic_link\"</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        _slic_path=\$_slic_link</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    done</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    source \"\$(dirname \"\$_slic_path\")/completions/bash/slic.bash\"</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>fi</light_cyan>" . PHP_EOL );
+			echo colorize( preg_replace( '/^.+$/m', '<light_cyan>$0</light_cyan>', get_rc_snippet( 'bash' ) ) );
 			break;
 
 		case 'zsh':
 			echo colorize( "Add the following to your <light_cyan>~/.zshrc</light_cyan>:" . PHP_EOL . PHP_EOL );
-			echo colorize( "<light_cyan># slic completions</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>if command -v slic &> /dev/null; then</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    _slic_path=\$(command -v slic 2>/dev/null)</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    while [[ -L \"\$_slic_path\" ]]; do</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        _slic_link=\$(readlink \"\$_slic_path\")</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        [[ \"\$_slic_link\" == /* ]] || _slic_link=\"\$(dirname \"\$_slic_path\")/\$_slic_link\"</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>        _slic_path=\$_slic_link</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    done</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    fpath=(\"\$(dirname \"\$_slic_path\")/completions/zsh\" \$fpath)</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>    autoload -Uz compinit && compinit</light_cyan>" . PHP_EOL );
-			echo colorize( "<light_cyan>fi</light_cyan>" . PHP_EOL );
+			echo colorize( preg_replace( '/^.+$/m', '<light_cyan>$0</light_cyan>', get_rc_snippet( 'zsh' ) ) );
 			break;
 
 		case 'fish':
@@ -307,16 +312,7 @@ function install_completions( $shell ) {
 				exit( 1 );
 			}
 
-			$config = "\n# slic completions\n";
-			$config .= "if command -v slic &> /dev/null; then\n";
-			$config .= "    _slic_path=\$(command -v slic 2>/dev/null)\n";
-			$config .= "    while [[ -L \"\$_slic_path\" ]]; do\n";
-			$config .= "        _slic_link=\$(readlink \"\$_slic_path\")\n";
-			$config .= "        [[ \"\$_slic_link\" == /* ]] || _slic_link=\"\$(dirname \"\$_slic_path\")/\$_slic_link\"\n";
-			$config .= "        _slic_path=\$_slic_link\n";
-			$config .= "    done\n";
-			$config .= "    source \"\$(dirname \"\$_slic_path\")/completions/bash/slic.bash\"\n";
-			$config .= "fi\n";
+			$config = "\n" . get_rc_snippet( 'bash' );
 
 			if ( file_put_contents( $target_file, $config, FILE_APPEND ) === false ) {
 				echo colorize( "<red>Error: Failed to write to {$target_file}</red>" . PHP_EOL );
@@ -335,17 +331,7 @@ function install_completions( $shell ) {
 				exit( 1 );
 			}
 
-			$config = "\n# slic completions\n";
-			$config .= "if command -v slic &> /dev/null; then\n";
-			$config .= "    _slic_path=\$(command -v slic 2>/dev/null)\n";
-			$config .= "    while [[ -L \"\$_slic_path\" ]]; do\n";
-			$config .= "        _slic_link=\$(readlink \"\$_slic_path\")\n";
-			$config .= "        [[ \"\$_slic_link\" == /* ]] || _slic_link=\"\$(dirname \"\$_slic_path\")/\$_slic_link\"\n";
-			$config .= "        _slic_path=\$_slic_link\n";
-			$config .= "    done\n";
-			$config .= "    fpath=(\"\$(dirname \"\$_slic_path\")/completions/zsh\" \$fpath)\n";
-			$config .= "    autoload -Uz compinit && compinit\n";
-			$config .= "fi\n";
+			$config = "\n" . get_rc_snippet( 'zsh' );
 
 			if ( file_put_contents( $target_file, $config, FILE_APPEND ) === false ) {
 				echo colorize( "<red>Error: Failed to write to {$target_file}</red>" . PHP_EOL );
