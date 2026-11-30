@@ -258,6 +258,28 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down #', 'A base stack that still has worktrees should not be brought down.', false );
 	}
 
+	public function test_stack_info_and_worktree_add_and_list_show_a_running_stack_as_running(): void {
+		$this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		// A Docker mock whose container lookups, as `docker ps -q`, find a running container.
+		$docker = $this->createTempDir() . '/docker';
+		file_put_contents( $docker, "#!/bin/sh\nfor arg; do [ \"\$arg\" = -q ] && echo slic-test-container; done\nexit 0\n" );
+		chmod( $docker, 0755 );
+		$running = [ 'SLIC_DOCKER_BIN' => $docker, 'SLIC_DOCKER_COMPOSE_BIN' => $docker ] + $this->dockerMockEnv();
+
+		try {
+			$info = $this->slicExec( 'stack info', $running );
+			$add  = $this->slicExec( 'worktree add feature-x -y', $running );
+			$list = $this->slicExec( 'worktree list', $running );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'Status: running', $info, 'Stack info should show the stack is running.' );
+		$this->assertStringContainsString( 'Status: running', $add, 'Adding an existing worktree should show its stack is running.' );
+		$this->assertSame( 2, substr_count( $list, 'Status: running' ), 'The list should show the base and worktree stacks are running.' );
+	}
+
 	/**
 	 * Sets up a stack whose `test-plugin` target is a git repository with one commit, and selects it.
 	 *

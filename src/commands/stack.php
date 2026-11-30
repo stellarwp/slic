@@ -514,11 +514,10 @@ function command_stack_info( $stack_id = null ) {
 		echo colorize( "  <yellow>Ports will be available after containers start</yellow>" . PHP_EOL );
 	}
 
-	// Show status
-	if ( isset( $stack['status'] ) ) {
-		$status_color = $stack['status'] === 'running' ? 'green' : 'yellow';
-		echo colorize( PHP_EOL . "<yellow>Status:</yellow> <{$status_color}>{$stack['status']}</{$status_color}>" . PHP_EOL );
-	}
+	// Show status: the registry only records how the stack was registered, so ask Docker.
+	$status       = slic_stacks_is_running( $stack_id ) ? 'running' : 'stopped';
+	$status_color = $status === 'running' ? 'green' : 'yellow';
+	echo colorize( PHP_EOL . "<yellow>Status:</yellow> <{$status_color}>{$status}</{$status_color}>" . PHP_EOL );
 
 	// Show created time
 	if ( isset( $stack['created_at'] ) ) {

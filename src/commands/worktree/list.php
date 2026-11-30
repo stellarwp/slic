@@ -25,7 +25,7 @@ echo str_repeat('=', 60) . "\n\n";
 
 echo "Base Stack: $base_stack_id\n";
 echo "  Target: $target\n";
-echo "  Status: {$base_state['status']}\n";
+echo "  Status: " . (slic_stacks_is_running($base_stack_id) ? 'running' : 'stopped') . "\n";
 echo "  XDebug Port: {$base_state['xdebug_port']}\n";
 echo "\n";
 
@@ -58,7 +58,7 @@ foreach ($worktrees as $wt_stack_id => $wt_state) {
     echo "  {$wt_state['worktree_dir']}/\n";
     echo "    Branch: {$wt_state['worktree_branch']}\n";
     echo "    Path: {$wt_state['worktree_full_path']}\n";
-    echo "    Status: {$wt_state['status']}\n";
+    echo "    Status: " . (slic_stacks_is_running($wt_stack_id) ? 'running' : 'stopped') . "\n";
     echo "    XDebug Port: {$wt_state['xdebug_port']}\n";
     echo "    Project: {$wt_state['project_name']}\n";
     echo "\n";
