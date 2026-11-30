@@ -74,8 +74,8 @@ if ( 0 === slic_stacks_count() ) {
 		// Not `here reset`: it stops the current stack, and another slic may have registered one since the check.
 		$args       = args( [ '...' ], [], 0 );
 		$cwd = getcwd();
-		// The directory setup_slic_env() resolved, as 2.x did, and checks targets in; empty when it could not create it.
-		$plugins_dir = getenv( 'SLIC_PLUGINS_DIR' );
+		// The configured directory, not a target's override, resolved and created as setup_slic_env() does; empty when it cannot be.
+		$plugins_dir = ensure_dir( getenv( 'SLIC_BASE_PLUGINS_DIR' ) ?: root( '_plugins' ) );
 		if ( ! $plugins_dir ) {
 			echo magenta( 'The plugins directory ' . getenv( 'SLIC_BASE_PLUGINS_DIR' ) . ', set in SLIC_PLUGINS_DIR, does not exist.' . PHP_EOL );
 			exit( 1 );

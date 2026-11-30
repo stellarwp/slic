@@ -2,6 +2,8 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 class UseTest extends BaseTestCase {
 
 	public function test_use_sets_target_plugin(): void {
@@ -18,23 +20,67 @@ class UseTest extends BaseTestCase {
 		);
 	}
 
-	public function test_use_on_a_fresh_install_uses_a_plugin_in_the_default_plugins_directory(): void {
-		$pluginDir = self::slicRoot() . '/_plugins/fresh-plugin';
-		mkdir( $pluginDir, 0777, true );
-		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Fresh Plugin\n*/" );
-		$this->createdStackIds[] = realpath( self::slicRoot() . '/_plugins' );
-		// `./_plugins` in .env.slic is relative to the directory slic runs in.
-		chdir( self::slicRoot() );
+	public static function freshInstallPluginsDirProvider(): array {
+		return [
+			// `./_plugins` in .env.slic is relative to the directory slic runs in.
+			'default ./_plugins, run from the slic root' => [ 'default', false ],
+			// slic 2.x used the plugins directory set in the root .env.slic.local, wherever it ran.
+			'absolute configured directory'              => [ 'absolute', false ],
+			// slic 2.x resolved a relative SLIC_PLUGINS_DIR from the directory it ran in.
+			'relative configured directory ./plugins'    => [ 'relative', false ],
+			// A target's .env.slic.local mounts its own plugins directory; the stack is still the configured one.
+			'target overrides SLIC_PLUGINS_DIR'          => [ 'absolute', true ],
+		];
+	}
+
+	#[DataProvider( 'freshInstallPluginsDirProvider' )]
+	public function test_use_on_a_fresh_install_registers_the_configured_plugins_directory( string $configured, bool $targetOverride ): void {
+		$cwd        = 'default' === $configured ? self::slicRoot() : realpath( $this->createTempDir() );
+		$pluginsDir = [
+			'default'  => self::slicRoot() . '/_plugins',
+			'absolute' => realpath( $this->createTempDir() ),
+			'relative' => $cwd . '/plugins',
+		][ $configured ];
+		$plugins    = [ $pluginsDir . '/example', $pluginsDir . '/sibling' ];
+		if ( $targetOverride ) {
+			// The override directory has `example` only, so `sibling` is a valid target only in the configured one.
+			$overrideDir = realpath( $this->createTempDir() );
+			$plugins[]   = $overrideDir . '/example';
+		}
+		foreach ( $plugins as $plugin ) {
+			mkdir( $plugin, 0777, true );
+			file_put_contents( $plugin . '/plugin.php', "/**\n* Plugin Name: " . basename( $plugin ) . "\n*/" );
+		}
+		if ( $targetOverride ) {
+			file_put_contents( $pluginsDir . '/example/.env.slic.local', "SLIC_PLUGINS_DIR={$overrideDir}\n" );
+		}
+		$stackId                 = realpath( $pluginsDir );
+		$this->createdStackIds[] = $stackId;
+		$localEnv                = self::slicRoot() . '/.env.slic.local';
+		if ( 'default' !== $configured ) {
+			file_put_contents( $localEnv, 'SLIC_PLUGINS_DIR=' . ( 'relative' === $configured ? './plugins' : $pluginsDir ) . "\n" );
+		}
+		chdir( $cwd );
 
 		try {
-			$output = $this->slicExec( 'use fresh-plugin', $this->dockerMockEnv() );
+			$useExample = $this->slicExec( 'use example', $this->dockerMockEnv() );
+			$useSibling = $this->slicExec( 'use sibling', $this->dockerMockEnv() );
+			$using      = $this->slicExec( 'using' );
+			$registry   = json_decode( (string) file_get_contents( self::slicRoot() . '/.env.slic.stacks' ), true );
 		} finally {
-			unlink( $pluginDir . '/plugin.php' );
-			rmdir( $pluginDir );
+			if ( is_file( $localEnv ) ) {
+				unlink( $localEnv );
+			}
+			if ( 'default' === $configured ) {
+				exec( 'rm -rf ' . escapeshellarg( $pluginsDir . '/example' ) . ' ' . escapeshellarg( $pluginsDir . '/sibling' ) );
+			}
 		}
 
-		$this->assertStringNotContainsString( 'No slic stack found', $output, 'A fresh install should not need `slic here` to use a plugin in _plugins.' );
-		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'A fresh install should use a plugin in the default _plugins directory.' );
+		$this->assertStringNotContainsString( 'No slic stack found', $useExample, 'A fresh install should not need `slic here`.' );
+		$this->assertStringContainsString( "Using example in stack: {$stackId}", $useExample, 'The first use should register the configured plugins directory.' );
+		$this->assertStringContainsString( "Using sibling in stack: {$stackId}", $useSibling, 'Another plugin in the configured plugins directory should be a valid target.' );
+		$this->assertStringContainsString( 'Using sibling', $using );
+		$this->assertSame( [ $stackId ], array_keys( (array) $registry ), 'The configured plugins directory should be the only stack.' );
 	}
 
 	public function test_use_on_a_fresh_install_leaves_a_stack_registered_after_its_check_alone(): void {
@@ -98,46 +144,6 @@ class UseTest extends BaseTestCase {
 			preg_grep( '/-p slic_' . substr( md5( $stackId ), 0, 8 ) . ' /', $composeCalls, PREG_GREP_INVERT ),
 			'Every Compose call should run against the stack use created.'
 		);
-	}
-
-	public function test_use_on_a_fresh_install_uses_a_plugin_in_the_configured_plugins_directory(): void {
-		$pluginsDir = realpath( $this->createTempDir() );
-		mkdir( $pluginsDir . '/custom-plugin' );
-		file_put_contents( $pluginsDir . '/custom-plugin/plugin.php', "/**\n* Plugin Name: Custom Plugin\n*/" );
-		$this->createdStackIds[] = $pluginsDir;
-		// slic 2.x used the plugins directory set in the root .env.slic.local, wherever it ran.
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR={$pluginsDir}\n" );
-		chdir( $this->createTempDir() );
-
-		try {
-			$output = $this->slicExec( 'use custom-plugin', $this->dockerMockEnv() );
-			$using  = $this->slicExec( 'using' );
-		} finally {
-			unlink( self::slicRoot() . '/.env.slic.local' );
-		}
-
-		$this->assertStringContainsString( 'Using custom-plugin', $output, 'A fresh install should use a plugin in the configured plugins directory.' );
-		$this->assertStringContainsString( 'Using custom-plugin', $using, 'The stack should be the configured plugins directory one.' );
-	}
-
-	public function test_use_on_a_fresh_install_uses_a_relative_configured_plugins_directory_in_the_working_directory(): void {
-		$cwd = realpath( $this->createTempDir() );
-		mkdir( $cwd . '/plugins/relative-plugin', 0777, true );
-		file_put_contents( $cwd . '/plugins/relative-plugin/plugin.php', "/**\n* Plugin Name: Relative Plugin\n*/" );
-		$this->createdStackIds[] = $cwd . '/plugins';
-		// slic 2.x resolved a relative SLIC_PLUGINS_DIR from the directory it ran in.
-		file_put_contents( self::slicRoot() . '/.env.slic.local', "SLIC_PLUGINS_DIR=./plugins\n" );
-		chdir( $cwd );
-
-		try {
-			$output = $this->slicExec( 'use relative-plugin', $this->dockerMockEnv() );
-			$using  = $this->slicExec( 'using' );
-		} finally {
-			unlink( self::slicRoot() . '/.env.slic.local' );
-		}
-
-		$this->assertStringContainsString( "Using relative-plugin in stack: {$cwd}/plugins", $output );
-		$this->assertStringContainsString( 'Using relative-plugin', $using );
 	}
 
 	public function test_use_on_a_fresh_install_fails_when_the_configured_plugins_directory_cannot_exist(): void {
