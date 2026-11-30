@@ -62,23 +62,23 @@ class TuiTest extends BaseTestCase {
 
 	public static function menuProvider(): array {
 		return [
-			'type to filter, then Enter' => [ "sec\r", 'Using second-plugin' ],
-			'down arrow, then Enter'     => [ "-plugin\033[B\r", 'Using second-plugin' ],
-			'Delete key is ignored'      => [ "sec\033[3~\r", 'Using second-plugin' ],
-			'Escape cancels'             => [ "\033", 'Using first-plugin' ],
-			'Ctrl-C cancels'             => [ "\003", 'Using first-plugin' ],
+			'type to filter, then Enter' => [ "sec\r", 'first-plugin', 'Using second-plugin' ],
+			'down arrow, then Enter'     => [ "-plugin\033[B\r", 'first-plugin', 'Using second-plugin' ],
+			'Delete key is ignored'      => [ "sec\033[3~\r", 'first-plugin', 'Using second-plugin' ],
+			'Escape cancels'             => [ "\033", 'second-plugin', 'Using second-plugin' ],
+			'Ctrl-C cancels'             => [ "\003", 'second-plugin', 'Using second-plugin' ],
 		];
 	}
 
 	#[DataProvider( 'menuProvider' )]
-	public function test_use_menu_switches_to_the_chosen_target_or_none_when_cancelled( string $keys, string $expected ): void {
+	public function test_use_menu_switches_to_the_chosen_target_or_none_when_cancelled( string $keys, string $start, string $expected ): void {
 		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
 			$this->markTestSkipped( 'script is not installed.' );
 		}
 		$pluginsDir = $this->setUpPluginsDir( 'first-plugin' );
 		mkdir( $pluginsDir . '/second-plugin' );
 		file_put_contents( $pluginsDir . '/second-plugin/plugin.php', "<?php\n/**\n * Plugin Name: Second Plugin\n */" );
-		$this->slicExec( 'use first-plugin' );
+		$this->slicExec( "use {$start}" );
 
 		$this->slicUseInTerminal( $keys );
 
