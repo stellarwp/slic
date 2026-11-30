@@ -79,6 +79,22 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_listing_stacks_does_not_run_a_docker_binary_another_stacks_target_chooses(): void {
+		$marker = $this->createTempDir() . '/ran';
+		$script = $this->createTempDir() . '/docker';
+		file_put_contents( $script, "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( $script, 0755 );
+		$otherDir = $this->setUpPluginsDir();
+		file_put_contents( $otherDir . '/test-plugin/.env.slic.local', "SLIC_DOCKER_BIN={$script}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->setUpPluginsDir();
+		@unlink( $marker );
+
+		$this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertFileDoesNotExist( $marker, "Listing stacks should not run an executable another stack's target file names." );
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';

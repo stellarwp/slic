@@ -1090,6 +1090,10 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 	if ( is_file( $root_dir . '/.env.slic.local' ) ) {
 		load_env_file( $root_dir . '/.env.slic.local' );
 	}
+	$trusted_bins = [
+		'SLIC_DOCKER_BIN'         => getenv( 'SLIC_DOCKER_BIN' ),
+		'SLIC_DOCKER_COMPOSE_BIN' => getenv( 'SLIC_DOCKER_COMPOSE_BIN' ),
+	];
 	$configured_mounts = [];
 	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
 		$configured_mounts[ $key ] = getenv( $key );
@@ -1110,6 +1114,10 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 		$target_path = '';
 	} elseif ( is_file( $target_path . '/.env.slic.local' ) ) {
 		load_env_file( $target_path . '/.env.slic.local' );
+	}
+	// Another checkout's files must not choose the executable slic runs: keep the Docker binaries slic's own settings set.
+	foreach ( $trusted_bins as $key => $value ) {
+		putenv( false === $value ? $key : "{$key}={$value}" );
 	}
 
 	$result = $callback( $target_path );
