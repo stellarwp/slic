@@ -967,8 +967,11 @@ function slic_stacks_migrate_legacy() {
 			return null;
 		}
 
-		// slic 2.x writes no backup: one is the 2.x settings of an earlier attempt that stopped after rewriting .env.slic.run.
-		if ( ! is_file( $backup_file ) && ! @copy( $legacy_run_file, $backup_file ) ) {
+		/*
+		 * slic 2.x writes no backup: one is the 2.x settings of an earlier attempt that stopped after rewriting
+		 * .env.slic.run. The copy is renamed into place only once complete, so a copy cut short is never taken for one.
+		 */
+		if ( ! is_file( $backup_file ) && ! ( @copy( $legacy_run_file, $backup_file . '.tmp' ) && @rename( $backup_file . '.tmp', $backup_file ) ) ) {
 			echo magenta( "Could not back up .env.slic.run to .env.slic.run.backup. Fix that and run slic again to migrate it." . PHP_EOL );
 			exit( 1 );
 		}

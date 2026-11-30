@@ -186,6 +186,29 @@ class MigrationTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_migration_interrupted_while_backing_up_the_2x_file_retries_from_the_whole_file(): void {
+		// A 2.x file longer than the file size limit below, with the target after the part a cut copy would keep.
+		$runFile  = self::slicRoot() . '/.env.slic.run';
+		$padding  = implode( '', array_map( static function ( $i ) {
+			return "SLIC_TEST_PADDING_{$i}=" . str_repeat( 'x', 40 ) . "\n";
+		}, range( 1, 300 ) ) );
+		$original = $padding . "SLIC_PLUGINS_DIR={$this->pluginsDir}\nSLIC_CURRENT_PROJECT=test-plugin\n";
+		file_put_contents( $runFile, $original );
+
+		// The operating system stops slic once it writes past 4 blocks, partway through copying the backup.
+		$env = '';
+		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0', 'SLIC_CACHE_DIR' => $this->createTempDir() ] + $this->dockerMockEnv() as $key => $value ) {
+			$env .= $key . '=' . escapeshellarg( $value ) . ' ';
+		}
+		shell_exec( 'ulimit -f 4; ' . $env . 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' stack list </dev/null >/dev/null 2>&1' );
+
+		$retry = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( "  {$this->pluginsDir}", $retry, 'The retry should register the 2.x stack.' );
+		$this->assertStringNotContainsString( '/_plugins', $retry, 'The retry should not register the default plugins directory.' );
+		$this->assertSame( $original, file_get_contents( $runFile . '.backup' ), 'The backup should be the whole 2.x file.' );
+	}
+
 	public function test_a_migration_that_cannot_rewrite_the_2x_file_registers_nothing_and_retries(): void {
 		$runFile = self::slicRoot() . '/.env.slic.run';
 		chmod( $runFile, 0444 );
