@@ -538,9 +538,9 @@ When you create a worktree with `slic`, it:
 2. Automatically registers a new slic stack for that worktree
 3. Assigns a unique XDebug port (in the 49000-59000 range)
 4. Links the worktree stack to the base stack (shown hierarchically in `slic stack list`)
-5. Maintains complete stack isolation while sharing the WordPress installation and database
+5. Maintains complete stack isolation while sharing the WordPress installation files
 
-**Important:** Each worktree stack shares the same WordPress codebase and database as the base stack, but runs in its own isolated Docker containers with its own ports.
+**Important:** Each worktree stack shares the same WordPress codebase as the base stack, but runs in its own isolated Docker containers, with its own database and its own ports.
 
 #### Creating a Worktree
 
@@ -556,15 +556,7 @@ This creates:
 - A dedicated slic stack with format `base-stack@worktree-dir`
 - A unique XDebug port for isolated debugging
 
-**Options:**
-
-```bash
-# Create from a specific branch
-slic worktree add feature/new-feature origin/main
-
-# Create and track a new branch
-slic worktree add -b feature/new-feature
-```
+The command always creates a new branch, starting from the commit the plugin's checkout is on.
 
 The worktree directory name follows git's convention: the plugin name followed by the branch name with slashes replaced by hyphens.
 
@@ -670,7 +662,7 @@ Each worktree stack:
 - Has its own Docker Compose project name (e.g., `slic_plugins_tec_feature_my_feature`)
 - Gets a unique XDebug port (automatically allocated from 49000-59000)
 - Runs in complete isolation with separate containers
-- Shares the same WordPress installation and database with the base stack
+- Shares the same WordPress installation files with the base stack, but has its own database
 - Can run simultaneously with the base stack and other worktree stacks
 
 **Example XDebug configuration:**
