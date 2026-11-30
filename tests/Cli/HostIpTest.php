@@ -25,13 +25,4 @@ class HostIpTest extends BaseTestCase {
 			'The host-ip command should return an IP address.'
 		);
 	}
-
-	public function test_host_ip_returns_nonblank(): void {
-		$output = $this->slicExec( 'host-ip', $this->hostIpMockEnv() );
-
-		$this->assertNotEmpty(
-			trim( $output ),
-			'The host-ip command should return non-empty output.'
-		);
-	}
 }
