@@ -218,7 +218,7 @@ function is_installed( $shell ) {
 			return false;
 
 		case 'zsh':
-			$file = "$home/.zshrc";
+			$file = ( getenv( 'ZDOTDIR' ) ?: $home ) . '/.zshrc';
 			if ( file_exists( $file ) ) {
 				$content = file_get_contents( $file );
 				return strpos( $content, '# slic completions' ) !== false || strpos( $content, 'completions/zsh/_slic' ) !== false;
@@ -228,12 +228,12 @@ function is_installed( $shell ) {
 		case 'fish':
 			// Check for symlink or file in fish completions directory
 			// Use is_link() to detect symlinks even if broken
-			$fish_completion = "$home/.config/fish/completions/slic.fish";
+			$fish_completion = ( getenv( 'XDG_CONFIG_HOME' ) ?: "$home/.config" ) . '/fish/completions/slic.fish';
 			if ( file_exists( $fish_completion ) || is_link( $fish_completion ) ) {
 				return true;
 			}
 			// Check config.fish
-			$config_file = "$home/.config/fish/config.fish";
+			$config_file = ( getenv( 'XDG_CONFIG_HOME' ) ?: "$home/.config" ) . '/fish/config.fish';
 			if ( file_exists( $config_file ) ) {
 				$content = file_get_contents( $config_file );
 				return strpos( $content, 'slic.fish' ) !== false || strpos( $content, 'completions/fish' ) !== false;
@@ -283,11 +283,11 @@ function install_completions( $shell ) {
 			echo colorize( "This will add completion source code to: <light_cyan>{$target_file}</light_cyan>" . PHP_EOL );
 			break;
 		case 'zsh':
-			$target_file = "$home/.zshrc";
+			$target_file = ( getenv( 'ZDOTDIR' ) ?: $home ) . '/.zshrc';
 			echo colorize( "This will add completion configuration to: <light_cyan>{$target_file}</light_cyan>" . PHP_EOL );
 			break;
 		case 'fish':
-			$target_dir  = "$home/.config/fish/completions";
+			$target_dir  = ( getenv( 'XDG_CONFIG_HOME' ) ?: "$home/.config" ) . '/fish/completions';
 			$target_file = "$target_dir/slic.fish";
 			echo colorize( "This will create a symlink at: <light_cyan>{$target_file}</light_cyan>" . PHP_EOL );
 			break;

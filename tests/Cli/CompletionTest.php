@@ -520,6 +520,29 @@ class CompletionTest extends BaseTestCase {
 		$this->assertStringContainsString( '# slic completions', (string) @file_get_contents( $tempHome . '/.bashrc' ) );
 	}
 
+	public function test_completion_install_zsh_honors_zdotdir(): void {
+		$tempHome = $this->createTempDir();
+		$zdotdir  = $this->createTempDir();
+		$env      = [ 'HOME' => $tempHome, 'ZDOTDIR' => $zdotdir ];
+
+		$this->slicExec( 'completion install zsh', $env, "yes\n" );
+		$output = $this->slicExec( 'completion install zsh', $env, "yes\n" );
+
+		$this->assertFileDoesNotExist( $tempHome . '/.zshrc' );
+		$this->assertSame( 1, substr_count( (string) @file_get_contents( $zdotdir . '/.zshrc' ), '# slic completions' ), 'Installing twice should leave one block in $ZDOTDIR/.zshrc.' );
+		$this->assertStringContainsString( 'already installed', $output );
+	}
+
+	public function test_completion_install_fish_honors_xdg_config_home(): void {
+		$tempHome = $this->createTempDir();
+		$config   = $this->createTempDir();
+
+		$this->slicExec( 'completion install fish', [ 'HOME' => $tempHome, 'XDG_CONFIG_HOME' => $config ], "yes\n" );
+
+		$this->assertFalse( is_link( $tempHome . '/.config/fish/completions/slic.fish' ) );
+		$this->assertTrue( is_link( $config . '/fish/completions/slic.fish' ), 'The fish completions should be linked under $XDG_CONFIG_HOME.' );
+	}
+
 	public static function rcShellProvider(): array {
 		return [
 			'bash' => [ 'bash', '.bashrc' ],
@@ -533,7 +556,7 @@ class CompletionTest extends BaseTestCase {
 
 		$output = $this->slicExec(
 			'completion install fish',
-			[ 'HOME' => $tempHome ],
+			[ 'HOME' => $tempHome, 'XDG_CONFIG_HOME' => '' ],
 			"yes\n"
 		);
 
