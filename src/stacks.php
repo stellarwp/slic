@@ -586,22 +586,25 @@ function slic_stacks_xdebug_port($stack_id) {
  * Format: "{key_root:-slic}_{hash}" where hash is the first 8 characters of MD5
  * Example: "slic_a7f3c891"
  *
- * @param string $stack_id The stack identifier (absolute path).
+ * @param string      $stack_id The stack identifier (absolute path).
+ * @param string|null $key_root The key root, as a target's .env.slic.local sets it; null reads it from slic's own files.
  * @return string The XDebug server name.
  */
-function slic_stacks_xdebug_server_name($stack_id) {
+function slic_stacks_xdebug_server_name($stack_id, $key_root = null) {
 	// Use the same hash approach as project names for consistency
 	$hash = substr(md5($stack_id), 0, 8);
 
 	// Read XDK root from config files, not from getenv() which may be
 	// overwritten by xdebug_setup_env_vars() with a full stack-specific key
 	// (e.g. "slic_a1dc6067") instead of just the root "slic".
-	$root = dirname(__DIR__);
-	$config = read_env_file($root . '/.env.slic');
-	if (file_exists($root . '/.env.slic.local')) {
-		$config = array_merge($config, read_env_file($root . '/.env.slic.local'));
+	if (null === $key_root) {
+		$root = dirname(__DIR__);
+		$config = read_env_file($root . '/.env.slic');
+		if (file_exists($root . '/.env.slic.local')) {
+			$config = array_merge($config, read_env_file($root . '/.env.slic.local'));
+		}
+		$key_root = $config['XDK'] ?? 'slic';
 	}
-	$key_root = $config['XDK'] ?? 'slic';
 
 	return $key_root . '_' . $hash;
 }

@@ -216,6 +216,18 @@ class XdebugTest extends BaseTestCase {
 		$this->assertDockerCalled( '/ up .*\[XDK=' . $key . '\]$/', 'An XDK set in .env.slic.local should reach docker compose.' );
 	}
 
+	public function test_a_target_key_root_reaches_the_status_and_docker_compose(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "XDK=my_target\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'start', $this->dockerMockLogEnv( [ 'XDK' ] ) );
+
+		$key = 'my_target_' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		$this->assertDockerCalled( '/ up .*\[XDK=' . $key . '\]$/', 'An XDK set in the target .env.slic.local should be the root of the IDE key.' );
+		$this->assertStringContainsString( 'IDE Key (server name): ' . $key, $this->slicExec( 'xdebug status' ) );
+	}
+
 	public function test_xdebug_status_with_two_stacks_names_the_stack_it_reports_on(): void {
 		$this->setUpPluginsDir();
 		$stackId = realpath( $this->setUpPluginsDir() );

@@ -434,11 +434,15 @@ function xdebug_get_env_vars( $stack_id = null, $target_path = null ):array{
 
 	// The user's port: the shell's as slic started (backed up by setup_slic_env(), as slic puts its XDP in the environment),
 	// then slic's and the stack target's .env.slic.local, in setup_slic_env()'s order; the stack state file wins below anyway.
+	// The IDE key root comes from the same files: the environment holds the full key slic set, not its root.
 	$user_port   = (string) Env\env_var_backup( 'XDP', '' );
+	$key_root    = null;
 	$target_path = $loaded_target_paths[ $stack_id ] ?? get_project_local_path( null, $stack_id );
 	foreach ( [ root( '.env.slic.local' ), $target_path ? $target_path . '/.env.slic.local' : '' ] as $local_file ) {
 		if ( $local_file && is_file( $local_file ) ) {
-			$user_port = read_env_file( $local_file )['XDP'] ?? $user_port;
+			$local_env = read_env_file( $local_file );
+			$user_port = $local_env['XDP'] ?? $user_port;
+			$key_root  = $local_env['XDK'] ?? $key_root;
 		}
 	}
 
@@ -456,7 +460,7 @@ function xdebug_get_env_vars( $stack_id = null, $target_path = null ):array{
 		$env_vars['XDK'] = $overrides['XDK'];
 	} else {
 		// Built now, not read from the registry, so an XDK root set after the stack was created applies.
-		$env_vars['XDK'] = slic_stacks_xdebug_server_name( $stack_id );
+		$env_vars['XDK'] = slic_stacks_xdebug_server_name( $stack_id, $key_root );
 	}
 
 	return $env_vars;
