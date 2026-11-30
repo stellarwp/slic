@@ -2,6 +2,7 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use StellarWP\Slic\Test\Support\Factories\Directory;
 
 class StackTest extends BaseTestCase {
@@ -49,6 +50,32 @@ class StackTest extends BaseTestCase {
 		$this->assertDockerCalled(
 			'# down .*\[DOCKER_CONTEXT=\]$#',
 			'Stopping another stack should not use a setting of the current stack\'s target.'
+		);
+	}
+
+	public static function anotherStackQueryCommands(): array {
+		return [
+			'stack info' => [ 'stack info %s' ],
+			'stack list' => [ 'stack list' ],
+		];
+	}
+
+	#[DataProvider( 'anotherStackQueryCommands' )]
+	public function test_another_stack_is_looked_up_in_docker_with_its_own_settings( string $command ): void {
+		$otherStack = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		// Run from a stack whose target reaches Docker through a context the other stack does not use.
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "DOCKER_CONTEXT=current-stack-context\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( sprintf( $command, escapeshellarg( $otherStack ) ), $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$project = preg_quote( 'slic_' . substr( md5( $otherStack ), 0, 8 ), '#' );
+		$this->assertDockerCalled( "#project={$project}\\b.*\\[DOCKER_CONTEXT=\\]$#", 'The other stack should be looked up in Docker.' );
+		$this->assertDockerCalled(
+			"#project={$project}\\b.*\\[DOCKER_CONTEXT=current-stack-context\\]$#",
+			'The other stack should not be looked up with a setting of the current stack\'s target.',
+			false
 		);
 	}
 

@@ -112,25 +112,51 @@ switch ( $subcommand ) {
  */
 function slic_stack_xdebug_settings( $stack_id, $current_stack ) {
 	// The current stack's target was loaded with its settings; another stack's target must be found in its own.
-	return xdebug_get_env_vars( $stack_id, $stack_id === $current_stack ? null : slic_stack_target_path( $stack_id ) );
+	$target_path = slic_stack_in_environment( $stack_id, $current_stack, static function ( $target_path ) {
+		return $target_path;
+	} );
+
+	return xdebug_get_env_vars( $stack_id, $target_path );
 }
 
 /**
- * Returns the directory of a stack's target, found as slic finds it when it runs in that stack.
+ * Returns whether a stack's containers run, asking Docker with that stack's settings.
  *
- * @param string $stack_id The stack.
+ * @param string      $stack_id      The stack.
+ * @param string|null $current_stack The stack slic runs in.
  *
- * @return string The directory whose `.env.slic.local` that stack loads, or an empty string if it cannot be found.
+ * @return bool Whether the stack's containers run.
  */
-function slic_stack_target_path( $stack_id ) {
+function slic_stack_is_running( $stack_id, $current_stack ) {
+	// Each stack is always looked up in its own environment, so slic_stacks_is_running() caches the right answer.
+	return slic_stack_in_environment( $stack_id, $current_stack, static function () use ( $stack_id ) {
+		return slic_stacks_is_running( $stack_id );
+	} );
+}
+
+/**
+ * Runs a callback in a stack's environment, set up as slic sets it up when it runs in that stack.
+ *
+ * Another stack can reach Docker through its own settings, as a `DOCKER_CONTEXT` in its target's `.env.slic.local`.
+ *
+ * @param string      $stack_id      The stack.
+ * @param string|null $current_stack The stack slic runs in, whose environment is already set up.
+ * @param callable    $callback      Called with null in the current stack, else with the directory whose
+ *                                   `.env.slic.local` the stack loads, or an empty string if it cannot be found.
+ *
+ * @return mixed What the callback returns.
+ */
+function slic_stack_in_environment( $stack_id, $current_stack, callable $callback ) {
+	if ( $stack_id === $current_stack ) {
+		return $callback( null );
+	}
+
 	$stack_env = [];
 	foreach ( array_filter( [ root( '/.env.slic.run' ), slic_stacks_get_state_file( $stack_id ) ], 'is_file' ) as $run_file ) {
 		$stack_env = array_merge( $stack_env, read_env_file( $run_file ) );
 	}
 
-	return slic_stacks_in_environment( $stack_env, $stack_id, static function ( $target_path ) {
-		return $target_path;
-	} );
+	return slic_stacks_in_environment( $stack_env, $stack_id, $callback );
 }
 
 /**
@@ -171,7 +197,7 @@ function slic_display_stacks_nested() {
 
 	foreach ( $base_stacks as $stack_id => $state ) {
 		// Check if containers are actually running
-		$is_running = slic_stacks_is_running( $stack_id );
+		$is_running = slic_stack_is_running( $stack_id, $current_stack );
 		$status_icon = $is_running ? green( '●' ) : '○';
 		$status_label = $is_running ? green( 'Running' ) : 'Stopped';
 
@@ -184,7 +210,7 @@ function slic_display_stacks_nested() {
 			echo "    Worktrees:\n";
 
 			foreach ( $worktree_map[ $stack_id ] as $wt_id => $wt_state ) {
-				$wt_is_running = slic_stacks_is_running( $wt_id );
+				$wt_is_running = slic_stack_is_running( $wt_id, $current_stack );
 				$wt_status_icon = $wt_is_running ? green( '●' ) : '○';
 				$wt_status_label = $wt_is_running ? green( 'Running' ) : 'Stopped';
 				echo "      $wt_status_icon $wt_status_label  {$wt_state['worktree_dir']} ({$wt_state['worktree_branch']})" . ($wt_id === $current_stack ? ' <-current' : '') . "\n";
@@ -486,12 +512,15 @@ function command_stack_info( $stack_id = null ) {
 		}
 	}
 
-	slic_stacks_ensure_ports( $stack_id );
+	$current_stack = slic_current_stack();
+	slic_stack_in_environment( $stack_id, $current_stack, static function () use ( $stack_id ) {
+		return slic_stacks_ensure_ports( $stack_id );
+	} );
 	$updated_stack = slic_stacks_get( $stack_id );
 
 	// Show XDebug configuration since it's always available and it's not allocated by docker.
 	if ( isset( $updated_stack['xdebug_port'], $updated_stack['xdebug_key'] ) ) {
-		$xdebug = slic_stack_xdebug_settings( $stack_id, slic_current_stack() );
+		$xdebug = slic_stack_xdebug_settings( $stack_id, $current_stack );
 		$xdebug_port = $xdebug['XDP'] ?? $updated_stack['xdebug_port'];
 		$xdebug_key  = $xdebug['XDK'] ?? $updated_stack['xdebug_key'];
 		echo colorize( "<yellow>XDebug Port:</yellow> <light_cyan>{$xdebug_port}</light_cyan>" . PHP_EOL );
@@ -515,7 +544,7 @@ function command_stack_info( $stack_id = null ) {
 	}
 
 	// Show status: the registry only records how the stack was registered, so ask Docker.
-	$status       = slic_stacks_is_running( $stack_id ) ? 'running' : 'stopped';
+	$status       = slic_stack_is_running( $stack_id, $current_stack ) ? 'running' : 'stopped';
 	$status_color = $status === 'running' ? 'green' : 'yellow';
 	echo colorize( PHP_EOL . "<yellow>Status:</yellow> <{$status_color}>{$status}</{$status_color}>" . PHP_EOL );
 
