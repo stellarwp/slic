@@ -210,7 +210,8 @@ slic_worktree_require_unlocked($target_path, $worktree_full_path, $owner_git_dir
 echo "\nChecking out base branch '$base_branch'...\n";
 
 chdir($target_path);
-$cmd = "git checkout " . escapeshellarg($base_branch) . " 2>&1";
+// `--` keeps git from taking a deleted branch for a file of the same name and restoring that file instead.
+$cmd = "git checkout " . escapeshellarg($base_branch) . " -- 2>&1";
 exec($cmd, $checkout_output, $checkout_code);
 chdir($original_cwd);
 

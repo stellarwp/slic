@@ -442,6 +442,30 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_merge_does_not_take_a_deleted_base_branch_for_a_file(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		// The base branch shares its name with a tracked file.
+		$this->git( $pluginDir, 'checkout -q -b notes' );
+		$this->commitFile( $pluginDir, 'notes', 'committed' );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->commitFile( $pluginDir . '-feature-x', 'feature.txt', 'feature' );
+		$this->git( $pluginDir, 'checkout -q -b other' );
+		$this->git( $pluginDir, 'branch -D notes' );
+		file_put_contents( $pluginDir . '/notes', 'edited' );
+
+		try {
+			$output = $this->slicExec( 'worktree merge feature-x -y; echo "exit=$?"', $this->dockerMockEnv() );
+			$notes  = file_get_contents( $pluginDir . '/notes' );
+			$merged = $this->git( $pluginDir, 'show other:feature.txt' );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Merging into a base branch that no longer exists should fail.' );
+		$this->assertSame( 'edited', $notes, 'The file named like the base branch should keep its edits.' );
+		$this->assertSame( '', $merged, 'The branch should not be merged into the branch the repository is on.' );
+	}
+
 	public function test_worktree_merge_of_an_unknown_branch_fails(): void {
 		$this->setUpGitPluginStack();
 
