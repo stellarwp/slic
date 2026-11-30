@@ -442,6 +442,23 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_merge_merges_the_branch_not_a_tag_of_the_same_name(): void {
+		$pluginDir  = $this->setUpGitPluginStack();
+		$baseBranch = $this->git( $pluginDir, 'symbolic-ref --short HEAD' );
+		$this->git( $pluginDir, 'tag feature-x' );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->commitFile( $pluginDir . '-feature-x', 'feature.txt', 'feature' );
+
+		try {
+			$this->slicExec( 'worktree merge feature-x -y', $this->dockerMockEnv() );
+			$merged = $this->git( $pluginDir, 'show ' . escapeshellarg( $baseBranch . ':feature.txt' ) );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertSame( 'feature', $merged, 'The branch, not the tag of the same name, should be merged.' );
+	}
+
 	public function test_worktree_merge_does_not_take_a_deleted_base_branch_for_a_file(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		// The base branch shares its name with a tracked file.

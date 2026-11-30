@@ -80,7 +80,7 @@ if ($resolved_worktree_path && $resolved_cwd) {
 
 // Check if branch exists in git (warn but continue)
 if (is_dir($target_path)) {
-    $branch_check_cmd = "git -C " . escapeshellarg($target_path) . " rev-parse --verify " . escapeshellarg($branch) . " 2>/dev/null";
+    $branch_check_cmd = "git -C " . escapeshellarg($target_path) . " rev-parse --verify " . escapeshellarg("refs/heads/$branch") . " 2>/dev/null";
     exec($branch_check_cmd, $branch_output, $branch_code);
     if ($branch_code !== 0) {
         echo "Warning: Branch '$branch' does not exist in git.\n";
@@ -226,7 +226,8 @@ if ($checkout_code !== 0) {
 echo "Merging branch '$branch' into '$base_branch'...\n";
 
 chdir($target_path);
-$cmd = "git merge " . escapeshellarg($branch) . " 2>&1";
+// A tag of the same name would otherwise be merged instead of the branch.
+$cmd = "git merge " . escapeshellarg("refs/heads/$branch") . " 2>&1";
 exec($cmd, $merge_output, $merge_code);
 chdir($original_cwd);
 
