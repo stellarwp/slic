@@ -63,6 +63,43 @@ class UseTest extends BaseTestCase {
 		$this->assertStringContainsString( 'Using fresh-plugin', $output, 'use should use the plugin in the stack it created.' );
 	}
 
+	public function test_use_on_a_fresh_install_configures_the_stack_it_created_not_one_registered_after_its_check(): void {
+		$pluginDir = self::slicRoot() . '/_plugins/fresh-plugin';
+		mkdir( $pluginDir, 0777, true );
+		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Fresh Plugin\n*/" );
+		file_put_contents( $pluginDir . '/slic.json', json_encode( [ 'phpVersion' => '8.1' ] ) );
+		$stackId = realpath( self::slicRoot() . '/_plugins' );
+		$this->createdStackIds[] = $stackId;
+		// Another slic process registers `use`'s working directory as a stack after `use` found no stack.
+		chdir( self::slicRoot() );
+		$this->slicExec( 'here' );
+		$otherStackId            = realpath( self::slicRoot() );
+		$this->createdStackIds[] = $otherStackId;
+		$iniDir = $this->createTempDir();
+		file_put_contents( $iniDir . '/race.ini', 'auto_prepend_file=' . dirname( __DIR__ ) . '/_support/use-registry-race.php' );
+		$env = [ 'PHP_INI_SCAN_DIR' => PATH_SEPARATOR . $iniDir ] + $this->dockerMockLogEnv();
+
+		try {
+			$output = $this->slicExec( 'use fresh-plugin', $env );
+		} finally {
+			unlink( $pluginDir . '/slic.json' );
+			unlink( $pluginDir . '/plugin.php' );
+			rmdir( $pluginDir );
+		}
+
+		$this->assertStringContainsString( "Using fresh-plugin in stack: {$stackId}", $output );
+		$stateFile = static fn( string $id ) => self::slicRoot() . '/.env.slic.run.' . substr( md5( $id ), 0, 8 );
+		$this->assertStringContainsString( 'SLIC_PHP_VERSION=8.1', (string) file_get_contents( $stateFile( $stackId ) ), 'The PHP version should be set on the stack use created.' );
+		$this->assertStringNotContainsString( 'SLIC_PHP_VERSION=8.1', (string) file_get_contents( $stateFile( $otherStackId ) ), 'The PHP version must not be set on another stack.' );
+		$composeCalls = preg_grep( '/-p slic_/', file( $env['SLIC_DOCKER_MOCK_LOG'], FILE_IGNORE_NEW_LINES ) );
+		$this->assertNotEmpty( $composeCalls, 'Applying the PHP version should run Compose.' );
+		$this->assertSame(
+			[],
+			preg_grep( '/-p slic_' . substr( md5( $stackId ), 0, 8 ) . ' /', $composeCalls, PREG_GREP_INVERT ),
+			'Every Compose call should run against the stack use created.'
+		);
+	}
+
 	public function test_use_on_a_fresh_install_uses_a_plugin_in_the_configured_plugins_directory(): void {
 		$pluginsDir = realpath( $this->createTempDir() );
 		mkdir( $pluginsDir . '/custom-plugin' );

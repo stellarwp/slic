@@ -95,6 +95,9 @@ if ( 0 === slic_stacks_count() ) {
 		return $stack_id ?? null;
 	} )( $cli_name );
 	echo light_cyan( "Created the stack: {$stack_id}" . PHP_EOL );
+	// Pin it, as --stack does: since the check, another slic may have registered a stack the working directory resolves to.
+	global $SLIC_STACK_OVERRIDE;
+	$SLIC_STACK_OVERRIDE = $stack_id;
 }
 
 // Determine which stack to use
