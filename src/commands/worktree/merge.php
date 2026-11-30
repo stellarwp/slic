@@ -102,6 +102,14 @@ if (!is_dir($target_path)) {
 $existing_worktree = slic_worktree_is_existing($target_path, $worktree_full_path, $branch);
 $git_worktree_exists = ($existing_worktree !== false);
 
+if (!$is_registered && !$git_worktree_exists) {
+    echo "Error: Worktree not found.\n";
+    echo "  - Not registered with slic: $worktree_stack_id\n";
+    echo "  - Not found as git worktree: $worktree_full_path\n";
+    echo "\nRun 'slic worktree list' to see available worktrees.\n";
+    exit(1);
+}
+
 slic_worktree_require_branch($branch, $wt_state, $existing_worktree);
 slic_worktree_require_unlocked($target_path, $worktree_full_path, $owner_git_dir, $worktree_stack_id);
 

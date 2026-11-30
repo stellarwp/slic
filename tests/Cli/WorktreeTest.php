@@ -442,6 +442,16 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_merge_of_an_unknown_branch_fails(): void {
+		$this->setUpGitPluginStack();
+
+		$output = $this->slicExec( 'worktree merge no-such-branch -y; echo "exit=$?"', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Error: Worktree not found.', $output, 'Merging a branch with no worktree should say so.' );
+		$this->assertStringNotContainsString( 'cleaned up successfully', $output, 'Merging a branch with no worktree should not report a cleanup.' );
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Merging a branch with no worktree should fail.' );
+	}
+
 	public function test_worktree_commands_quote_the_branch_and_paths_in_the_commands_they_suggest(): void {
 		// A space in the path and a `;` in the branch: each suggested command must still be one to paste.
 		$pluginDir = $this->setUpPluginsDir( 'test-plugin', '/slic test plugins ' . uniqid( '', true ) ) . '/test-plugin';
