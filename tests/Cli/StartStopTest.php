@@ -56,6 +56,21 @@ class StartStopTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stop_outside_every_stack_stops_what_start_started_there(): void {
+		// Two stacks and a directory in neither: no stack resolves, so start runs the unnamed Compose project.
+		$this->setUpPluginsDir( 'first-plugin' );
+		$this->setUpPluginsDir( 'second-plugin' );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'start redis', $this->dockerMockLogEnv() );
+		$this->assertDockerCalled( '/^(?!.*-p slic_).* up .*redis/', 'start should run the unnamed project when no stack resolves.' );
+
+		$output = $this->slicExec( 'stop', $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '/^(?!.*-p slic_).* down --volumes --remove-orphans/', 'stop should tear down the unnamed project start used.' );
+		$this->assertStringContainsString( 'All services have been stopped', $output, 'stop should report the unnamed project stopped.' );
+	}
+
 	public function test_stop_keeps_the_stack_and_its_settings(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
@@ -87,7 +102,7 @@ class StartStopTest extends BaseTestCase {
 
 		$output = $this->slicExec( 'stop', $this->dockerMockLogEnv() );
 
-		$this->assertStringContainsString( 'No active stack', $output, 'A sibling of a stack should not select it.' );
+		$this->assertDockerCalled( '/^(?!.*-p slic_).* down /', 'A sibling of a stack should not select it: stop runs on the unnamed project.' );
 		$this->assertDockerCalled(
 			'/-p slic_' . substr( md5( $base ), 0, 8 ) . ' .*down/',
 			'The sibling should not stop the base stack.',

@@ -22,9 +22,9 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 		setup_slic_env( root(), true, $stack_id );
 	}
 
+	// With no stack, `start` runs the unnamed Compose project, as 2.x did: stop tears that one down, and has nothing to unregister.
 	if ( null === $stack_id ) {
-		echo magenta( "No active stack. Run 'slic here' to create a stack." . PHP_EOL );
-		return 1;
+		$unregister = false;
 	}
 
 	// Get stack state before stopping (for worktree cleanup message)
