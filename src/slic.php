@@ -403,11 +403,14 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		putenv( "SLIC_CURRENT_PROJECT={$target}" );
 	}
 
-	if ( slic_here_is_site() && getenv( 'SLIC_CURRENT_PROJECT' ) ) {
+	// Resolving a target that moved or went away exits: teardown goes on without it.
+	$skip_target = $teardown && getenv( 'SLIC_CURRENT_PROJECT' ) && ! slic_target_is_resolvable( getenv( 'SLIC_CURRENT_PROJECT' ) );
+
+	if ( slic_here_is_site() && getenv( 'SLIC_CURRENT_PROJECT' ) && ! $skip_target ) {
 		slic_site_target_environment( getenv( 'SLIC_CURRENT_PROJECT' ) );
 	}
 
-	$target_path = get_project_local_path( null, $stack_id );
+	$target_path = $skip_target ? '' : get_project_local_path( null, $stack_id );
 	if ( ! empty( $target_path ) ) {
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
@@ -458,7 +461,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	putenv( 'SLIC_THEMES_DIR=' . ( $teardown ? $themes_dir : ensure_dir( $themes_dir ) ) );
 	putenv( 'SLIC_CACHE=' . cache() );
 
-	if ( getenv( 'SLIC_CURRENT_PROJECT' ) ) {
+	if ( getenv( 'SLIC_CURRENT_PROJECT' ) && ! $skip_target ) {
 		putenv( 'SLIC_CURRENT_PROJECT_CONTAINER_PATH=' . get_project_container_path() );
 	}
 

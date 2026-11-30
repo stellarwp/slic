@@ -337,6 +337,24 @@ class StackTest extends BaseTestCase {
 		$this->assertStringNotContainsString( $selected . PHP_EOL, $this->slicExec( 'stack list' ), 'The selected stack should be unregistered.' );
 	}
 
+	public function test_a_site_stack_whose_directory_is_gone_can_be_stopped_with_a_plugin_selected(): void {
+		$site = $this->createTempDir();
+		mkdir( $site . '/wp-content/plugins/alpha', 0777, true );
+		touch( $site . '/wp-config.php' );
+		chdir( $site );
+		$this->slicExec( 'here' );
+		$stackId                 = realpath( $site );
+		$this->createdStackIds[] = $stackId;
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		rename( $site, $site . '.moved' );
+		chdir( $this->createTempDir() );
+
+		$output = $this->slicExec( 'stack stop ' . escapeshellarg( $stackId ) . '; echo "exit=$?"', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'A stack whose selected target is gone should still stop.' );
+		$this->assertDockerCalled( '#^-p slic_' . substr( md5( $stackId ), 0, 8 ) . ' .* down #', 'The stack should be brought down.' );
+	}
+
 	public function test_stack_stop_all_stops_all_stacks(): void {
 		$dirA = $this->setUpPluginsDir( 'plugin-alpha' );
 		$dirB = $this->setUpPluginsDir( 'plugin-beta' );

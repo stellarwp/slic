@@ -492,6 +492,47 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
 	}
 
+	public static function siteWorktreeStopProvider(): array {
+		return [
+			'stop, from the worktree'              => [ true ],
+			'stack stop <worktree>, from the base' => [ false ],
+		];
+	}
+
+	#[DataProvider( 'siteWorktreeStopProvider' )]
+	public function test_a_site_worktree_whose_target_is_gone_can_be_stopped( bool $fromWorktree ): void {
+		$site = $this->createTempDir();
+		mkdir( $site . '/wp-content/plugins/alpha', 0777, true );
+		mkdir( $site . '/wp-content/themes' );
+		touch( $site . '/wp-config.php' );
+		$pluginsDir = $site . '/wp-content/plugins';
+		$this->initGitRepository( $pluginsDir . '/alpha' );
+		chdir( $site );
+		$this->slicExec( 'here' );
+		$this->createdStackIds[] = realpath( $site );
+		chdir( $pluginsDir );
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeStack = realpath( $site ) . '@alpha-feature-x';
+		rename( $pluginsDir . '/alpha', $pluginsDir . '/alpha-moved' );
+
+		try {
+			if ( $fromWorktree ) {
+				chdir( $pluginsDir . '/alpha-feature-x' );
+				$stop = $this->slicExec( 'stop; echo "exit=$?"', $this->dockerMockLogEnv() );
+			} else {
+				$stop = $this->slicExec( 'stack stop ' . escapeshellarg( $worktreeStack ) . ' -y; echo "exit=$?"', $this->dockerMockLogEnv() );
+			}
+		} finally {
+			chdir( $pluginsDir );
+			rename( $pluginsDir . '/alpha-moved', $pluginsDir . '/alpha' );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'exit=0', $stop, 'A site worktree whose target is gone should still stop.' );
+		$this->assertDockerCalled( '# down #', 'Stopping the worktree stack should bring it down.' );
+	}
+
 	public function test_a_detached_worktree_is_not_offered_for_registration(): void {
 		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
 			$this->markTestSkipped( 'script is not installed.' );
