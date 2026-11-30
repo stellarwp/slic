@@ -198,7 +198,8 @@ function slic_stack_array( $filenames_only = false, $stack_id = null ) {
 		$stack_id = slic_current_stack();
 	}
 
-	if ( $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
+	// Without a container path, which only teardown goes on without, the worktree would be mounted over all of wp-content.
+	if ( $stack_id && slic_stacks_is_worktree( $stack_id ) && getenv( 'SLIC_WORKTREE_CONTAINER_PATH' ) ) {
 		$stack_array[] = $file_prefix;
 		$stack_array[] = $quote . stack( '.worktree' ) . $quote;
 	}

@@ -442,6 +442,32 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_worktree_whose_target_is_gone_fails_but_can_still_be_stopped(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeStack = realpath( dirname( $pluginDir ) ) . '@test-plugin-feature-x';
+		// Without its target, slic cannot tell where in the container to mount the worktree.
+		rename( $pluginDir, $pluginDir . '-moved' );
+
+		chdir( $pluginDir . '-feature-x' );
+		try {
+			$run = $this->slicExec( 'start; echo "exit=$?"', $this->dockerMockLogEnv() );
+			$this->assertDockerCalled( '# up #', 'A worktree stack that cannot mount its worktree should not start.', false );
+			chdir( dirname( $pluginDir ) );
+			$stop = $this->slicExec( 'stack stop ' . escapeshellarg( $worktreeStack ) . ' -y; echo "exit=$?"', $this->dockerMockLogEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			rename( $pluginDir . '-moved', $pluginDir );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( "Could not determine the container path for worktree target 'test-plugin'", $run, 'The error should say why the worktree stack cannot run.' );
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $run, 'A worktree stack that cannot mount its worktree should fail.' );
+		$this->assertMatchesRegularExpression( '/exit=0/', $stop, 'A worktree stack that cannot mount its worktree should still stop.' );
+		$this->assertDockerCalled( '# down #', 'Stopping the worktree stack should bring it down.' );
+		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
+	}
+
 	public function test_a_detached_worktree_is_not_offered_for_registration(): void {
 		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
 			$this->markTestSkipped( 'script is not installed.' );

@@ -489,9 +489,18 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 					$container_path = "themes/{$target}";
 				}
 
-				// Log error if container path could not be determined
+				// Without the path the worktree would be mounted over all of wp-content: only teardown, which leaves the mount out, may go on.
 				if ( null === $container_path ) {
-					error_log( "slic: Could not determine container path for worktree target '{$target}'" );
+					putenv( 'SLIC_WORKTREE_CONTAINER_PATH=' );
+					unset( $_ENV['SLIC_WORKTREE_CONTAINER_PATH'] );
+
+					global $argv;
+					$command = array_slice( $argv, 1, 2 );
+					if ( ( $command[0] ?? '' ) !== 'stop' && $command !== [ 'stack', 'stop' ] ) {
+						echo magenta( "Could not determine the container path for worktree target '{$target}': it is in neither the plugins nor the themes directory." . PHP_EOL );
+						echo "To stop and unregister the worktree stack, run: slic stack stop " . escapeshellarg( $stack_id ) . PHP_EOL;
+						exit( 1 );
+					}
 				}
 
 				// Set container path if determined
