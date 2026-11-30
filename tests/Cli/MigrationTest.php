@@ -112,6 +112,39 @@ class MigrationTest extends BaseTestCase {
 		$this->assertDockerCalled( '/ (down|rm) /', 'The migration should not stop or remove any container.', false );
 	}
 
+	public function test_a_fresh_install_global_setting_is_not_migrated_as_a_2x_stack(): void {
+		// A fresh 3.x install: no 2.x run file, no stacks.
+		unlink( self::slicRoot() . '/.env.slic.run' );
+
+		// `debug` writes the global run file before any stack exists.
+		$this->slicExec( 'debug off', $this->dockerMockEnv() );
+		$output = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertStringNotContainsString( 'Migrated existing slic configuration', $output, 'A run file of global settings only is not a 2.x stack.' );
+		$this->assertStringContainsString( 'No stacks registered', $output, 'No stack should be registered for global settings.' );
+	}
+
+	public function test_a_migration_that_cannot_back_up_the_2x_file_retries_on_the_next_run(): void {
+		// A directory where the backup goes makes copying the 2.x file fail.
+		$backup = self::slicRoot() . '/.env.slic.run.backup';
+		mkdir( $backup );
+
+		$first = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+		rmdir( $backup );
+
+		$this->assertStringNotContainsString( 'Migrated existing slic configuration', $first, 'A migration that could not back up the 2.x file should not report success.' );
+		$this->assertStringNotContainsString( $this->pluginsDir, $first, 'A migration that could not back up the 2.x file should register no stack.' );
+
+		$second = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Migrated existing slic configuration', $second, 'The next run should migrate once the backup can be written.' );
+		$this->assertFileExists( $backup, 'The next run should back up the 2.x file.' );
+		$this->assertFileExists(
+			self::slicRoot() . '/.env.slic.run.' . substr( md5( $this->pluginsDir ), 0, 8 ),
+			'The next run should write the migrated stack\'s settings.'
+		);
+	}
+
 	public function test_debug_off_sticks_after_migration(): void {
 		$this->slicExec( 'debug off', $this->dockerMockEnv() );
 

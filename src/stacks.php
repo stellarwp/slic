@@ -962,19 +962,24 @@ function slic_stacks_migrate_legacy() {
 		'status'       => 'migrated',
 	];
 
-	// Register the stack
-	if ( ! slic_stacks_register( $stack_id, $stack_state ) ) {
-		return false;
-	}
+	// The registry marks the migration done, so register last: a step that fails leaves it for the next run to retry.
+	if ( ! @copy( $legacy_run_file, $legacy_run_file . '.backup' ) ) {
+		echo magenta( "Could not back up .env.slic.run to .env.slic.run.backup; slic will migrate it on the next run." . PHP_EOL );
 
-	// Back up the legacy file to .env.slic.run.backup
-	if ( ! copy( $legacy_run_file, $legacy_run_file . '.backup' ) ) {
 		return false;
 	}
 
 	// The settings `debug` and `composer set-version` write to .env.slic.run for all stacks stay there.
 	$global_env = array_intersect_key( $legacy_env, array_flip( [ 'CLI_VERBOSITY', 'SLIC_COMPOSER_VERSION' ] ) );
-	write_env_file( slic_stacks_get_state_file( $stack_id ), array_diff_key( $legacy_env, $global_env ) );
+	$state_file = slic_stacks_get_state_file( $stack_id );
+	write_env_file( $state_file, array_diff_key( $legacy_env, $global_env ) );
+
+	if ( ! slic_stacks_register( $stack_id, $stack_state ) ) {
+		@unlink( $state_file );
+
+		return false;
+	}
+
 	write_env_file( $legacy_run_file, $global_env );
 
 	echo colorize( PHP_EOL . "<yellow>✓ Migrated existing slic configuration to multi-stack format.</yellow>" . PHP_EOL );
