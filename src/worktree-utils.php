@@ -642,6 +642,14 @@ function slic_worktree_register( $base_stack_id, $target, $target_path, $worktre
 	// Write the stack state file before registering, so the registry never points at a missing state file.
 	$state_file = slic_stacks_write_worktree_state_file( $worktree_stack_id, $base_stack_id, $target );
 
+	// Run on the PHP version the worktree's checkout selects, as `slic use` would; its .env.slic.local still overrides it on every run.
+	$subdir      = read_env_file( $state_file )['SLIC_CURRENT_PROJECT_SUBDIR'] ?? '';
+	$config      = project_read_config( $worktree_full_path . ( $subdir ? "/{$subdir}" : '' ) );
+	$php_version = null === $config ? null : project_get_php_version( $config[1], $config[2] );
+	if ( $php_version ) {
+		write_env_file( $state_file, [ 'SLIC_PHP_VERSION' => $php_version ], true );
+	}
+
 	if ( ! slic_stacks_register( $worktree_stack_id, $worktree_state ) ) {
 		unlink( $state_file );
 

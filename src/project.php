@@ -186,8 +186,24 @@ function project_get_slic_json( $project_root_path ) {
  * @param string $project_root_path The path to the project root.
  */
 function project_apply_config( $project_root_path ) {
+	$config = project_read_config( $project_root_path );
+
+	if ( null !== $config ) {
+		project_apply_php_version( ...$config );
+	}
+}
+
+/**
+ * Reads a project's .env.slic.local, slic.json and composer.json files, reporting the ones that cannot be parsed.
+ *
+ * @param string $project_root_path The path to the project root.
+ *
+ * @return array{0: string, 1: array<string,mixed>|null, 2: array<string,mixed>|null}|null The .env.slic.local
+ *                                  contents, slic.json and composer.json, or null if they could not be read.
+ */
+function project_read_config( $project_root_path ) {
 	if ( ! $project_root_path ) {
-		return;
+		return null;
 	}
 
 	$has_error = false;
@@ -227,10 +243,22 @@ function project_apply_config( $project_root_path ) {
 		          . PHP_EOL
 		);
 
-		return;
+		return null;
 	}
 
-	project_apply_php_version( $slic_env_local, $slic_json, $composer_json );
+	return [ $slic_env_local, $slic_json, $composer_json ];
+}
+
+/**
+ * Returns the PHP version a project selects in its slic.json or, failing that, in its composer.json.
+ *
+ * @param array<string,mixed>|null $slic_json     The slic.json file as an array.
+ * @param array<string,mixed>|null $composer_json The composer.json file as an array.
+ *
+ * @return string|null The PHP version, or null if the project selects none.
+ */
+function project_get_php_version( $slic_json, $composer_json ) {
+	return normalize_php_version( $slic_json['phpVersion'] ?? project_get_composer_php_version( $composer_json ) );
 }
 
 /**
@@ -337,9 +365,7 @@ function project_apply_php_version( $slic_env_local, $slic_json, $composer_json 
 	$effective       = normalize_php_version( getenv( 'SLIC_PHP_VERSION' ) );
 	$cli_override    = normalize_php_version( getenv( 'SLIC_PHP_CLI_VERSION' ) );
 	$is_staged       = getenv( 'SLIC_PHP_VERSION_STAGED' ) === '1';
-	$project_version = normalize_php_version(
-		$slic_json['phpVersion'] ?? project_get_composer_php_version( $composer_json )
-	);
+	$project_version = project_get_php_version( $slic_json, $composer_json );
 
 	// SLIC_PHP_VERSION passed via the command line, e.g. SLIC_PHP_VERSION=8.4 slic use <project>.
 	if ( $cli_override ) {
