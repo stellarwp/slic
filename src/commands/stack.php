@@ -103,6 +103,20 @@ switch ( $subcommand ) {
 }
 
 /**
+ * Returns the XDebug port and key a stack's containers get: one the user set wins over the stack's own.
+ *
+ * @param string      $stack_id      The stack.
+ * @param string|null $current_stack The stack slic runs in.
+ *
+ * @return array{XDP?: string, XDK?: string} The stack's XDebug port and key.
+ */
+function slic_stack_xdebug_settings( $stack_id, $current_stack ) {
+	// shortcut: another stack's target `.env.slic.local` XDP is not read, as finding that target needs the stack's own
+	// environment loaded; read it if per-target ports in `stack list` and `stack info <stack>` turn out to matter.
+	return xdebug_get_env_vars( $stack_id, $stack_id === $current_stack ? null : '' );
+}
+
+/**
  * Lists all registered stacks.
  */
 function command_stack_list() {
@@ -146,7 +160,7 @@ function slic_display_stacks_nested() {
 
 		echo "$status_icon $status_label  $stack_id" . ($stack_id === $current_stack ? ' <-current' : '') . "\n";
 		echo "    Target: " . ( $state['target'] ?? 'none' ) . "\n";
-		echo "    XDebug: {$state['xdebug_port']}\n";
+		echo "    XDebug: " . ( slic_stack_xdebug_settings( $stack_id, $current_stack )['XDP'] ?? $state['xdebug_port'] ) . "\n";
 
 		// Show worktrees if any
 		if ( isset( $worktree_map[ $stack_id ] ) ) {
@@ -157,7 +171,7 @@ function slic_display_stacks_nested() {
 				$wt_status_icon = $wt_is_running ? green( '●' ) : '○';
 				$wt_status_label = $wt_is_running ? green( 'Running' ) : 'Stopped';
 				echo "      $wt_status_icon $wt_status_label  {$wt_state['worktree_dir']} ({$wt_state['worktree_branch']})" . ($wt_id === $current_stack ? ' <-current' : '') . "\n";
-				echo "         XDebug: {$wt_state['xdebug_port']}\n";
+				echo "         XDebug: " . ( slic_stack_xdebug_settings( $wt_id, $current_stack )['XDP'] ?? $wt_state['xdebug_port'] ) . "\n";
 			}
 		}
 
@@ -450,8 +464,11 @@ function command_stack_info( $stack_id = null ) {
 
 	// Show XDebug configuration since it's always available and it's not allocated by docker.
 	if ( isset( $updated_stack['xdebug_port'], $updated_stack['xdebug_key'] ) ) {
-		echo colorize( "<yellow>XDebug Port:</yellow> <light_cyan>{$updated_stack['xdebug_port']}</light_cyan>" . PHP_EOL );
-		echo colorize( "<yellow>XDebug Server:</yellow> <light_cyan>{$updated_stack['xdebug_key']}</light_cyan>" . PHP_EOL );
+		$xdebug = slic_stack_xdebug_settings( $stack_id, slic_current_stack() );
+		$xdebug_port = $xdebug['XDP'] ?? $updated_stack['xdebug_port'];
+		$xdebug_key  = $xdebug['XDK'] ?? $updated_stack['xdebug_key'];
+		echo colorize( "<yellow>XDebug Port:</yellow> <light_cyan>{$xdebug_port}</light_cyan>" . PHP_EOL );
+		echo colorize( "<yellow>XDebug Server:</yellow> <light_cyan>{$xdebug_key}</light_cyan>" . PHP_EOL );
 	}
 
 	// Show ports - ensure they're up-to-date from Docker

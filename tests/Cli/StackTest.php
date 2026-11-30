@@ -83,6 +83,22 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stack_info_and_list_show_the_xdebug_port_the_stack_uses(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'xdebug port 51234', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString(
+			'XDebug Port: 51234',
+			$this->slicExec( 'stack info', $this->dockerMockEnv() ),
+			'stack info should show the port set with xdebug port, the one the containers get.'
+		);
+		$this->assertStringContainsString(
+			'XDebug: 51234',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'stack list should show the port set with xdebug port, the one the containers get.'
+		);
+	}
+
 	public function test_stack_stop_removes_stack(): void {
 		// Create the stack manually to avoid tearDown trying to stop it again.
 		$pluginsDir = Directory::createTemp()
