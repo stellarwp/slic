@@ -1347,6 +1347,86 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDirectoryDoesNotExist( $worktreeDir, 'The worktree directory should be removed.' );
 	}
 
+	public function test_worktree_remove_keeps_a_worktree_whose_changes_git_cannot_check(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		file_put_contents( $worktreeDir . '/wip.txt', 'unsaved work' );
+		// A corrupt index: `git status` fails, while git still lists the worktree.
+		$index = $pluginDir . '/.git/worktrees/test-plugin-feature-x/index';
+		rename( $index, $index . '.bak' );
+		file_put_contents( $index, 'corrupt' );
+
+		try {
+			$output = $this->slicExec( 'worktree remove feature-x -y; echo "exit=$?"', $this->dockerMockLogEnv() );
+			$wip    = @file_get_contents( $worktreeDir . '/wip.txt' );
+		} finally {
+			if ( is_file( $index . '.bak' ) ) {
+				rename( $index . '.bak', $index );
+			}
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Remove should fail when git cannot check the worktree for changes.' );
+		$this->assertSame( 'unsaved work', $wip, 'The worktree should be kept.' );
+		$this->assertDockerCalled( '# down #', 'The stack should not be brought down.', false );
+	}
+
+	public function test_worktree_remove_keeps_a_worktree_changed_after_it_was_checked(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		// A Docker mock that saves a change in the worktree while remove brings its stack down, after the check.
+		$docker = $this->createTempDir() . '/docker';
+		file_put_contents( $docker, "#!/bin/sh\ncase \" \$* \" in *' down '*) echo 'unsaved work' > " . escapeshellarg( $worktreeDir . '/wip.txt' ) . ";; esac\nexit 0\n" );
+		chmod( $docker, 0755 );
+
+		try {
+			$output = $this->slicExec(
+				'worktree remove feature-x; echo "exit=$?"',
+				[ 'SLIC_DOCKER_BIN' => $docker, 'SLIC_DOCKER_COMPOSE_BIN' => $docker ] + $this->dockerMockEnv(),
+				"y\n"
+			);
+			$wip = @file_get_contents( $worktreeDir . '/wip.txt' );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Remove should fail when the worktree changed after it was checked.' );
+		$this->assertStringContainsString( 'wip.txt', $output, 'The failure should name the uncommitted change.' );
+		$this->assertSame( "unsaved work\n", $wip, 'A change saved after the check should be kept.' );
+	}
+
+	public static function submoduleAnswerProvider(): array {
+		return [
+			'declined' => [ "y\nn\n", true ],
+			'approved' => [ "y\ny\n", false ],
+		];
+	}
+
+	#[DataProvider( 'submoduleAnswerProvider' )]
+	public function test_worktree_remove_asks_before_forcing_a_clean_worktree_with_a_submodule( string $answers, bool $kept ): void {
+		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
+			$this->markTestSkipped( 'script is not installed.' );
+		}
+
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->addSubmodule( $pluginDir );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->git( $worktreeDir, '-c protocol.file.allow=always submodule update -q --init' );
+
+		try {
+			$output = $this->slicExecInTerminal( 'worktree remove feature-x', $answers );
+			$exists = is_dir( $worktreeDir );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'submodules', $output, 'Remove should ask before forcing the removal of a worktree with submodules.' );
+		$this->assertSame( $kept, $exists, 'The answer should decide whether the worktree is removed.' );
+	}
+
 	public static function autoRegisteredSubcommandProvider(): array {
 		return [
 			'remove' => [ 'remove', 'Worktree removed successfully.' ],

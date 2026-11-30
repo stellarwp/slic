@@ -85,15 +85,25 @@ if (!$is_registered && $git_worktree_exists) {
     echo "\n";
 }
 
-// Pre-removal validation: Check for uncommitted changes
-if (is_dir($worktree_full_path)) {
+// Pre-removal validation: Check for uncommitted changes; -y or approval here allows discarding them
+$discard = $force_yes;
+if ($git_worktree_exists && is_dir($worktree_full_path)) {
     $original_cwd = getcwd();
     chdir($worktree_full_path);
 
     exec('git status --porcelain 2>&1', $status_output, $status_code);
     chdir($original_cwd);
 
-    if ($status_code === 0 && !empty($status_output)) {
+    if ($status_code !== 0) {
+        echo "Error: Cannot check the worktree for uncommitted changes:\n";
+        foreach ($status_output as $line) {
+            echo "  $line\n";
+        }
+        echo "Nothing was changed.\n";
+        exit(1);
+    }
+
+    if (!empty($status_output)) {
         echo "WARNING: Worktree has uncommitted changes:\n";
         foreach ($status_output as $line) {
             echo "  $line\n";
@@ -111,6 +121,7 @@ if (is_dir($worktree_full_path)) {
                 exit(0);
             }
         }
+        $discard = true;
     }
 }
 
@@ -153,10 +164,17 @@ if ($is_registered) {
 if ($git_worktree_exists) {
     echo "Removing git worktree...\n";
 
-    $cmd = "git -C " . escapeshellarg($target_path) . " worktree remove " . escapeshellarg($worktree_full_path) . " --force 2>&1";
-    exec($cmd, $output, $return_code);
+    // Without approval to discard changes, keep a worktree changed since it was checked, and ask before forcing one with submodules.
+    $confirm_submodules = function () {
+        echo "The worktree has submodules, which git removes only by force. Remove it anyway? [y/N] ";
+        $handle = fopen('php://stdin', 'r');
+        $confirmation = trim(fgets($handle));
+        fclose($handle);
 
-    if ($return_code !== 0) {
+        return strtolower($confirmation) === 'y';
+    };
+
+    if (!slic_worktree_remove($target_path, $worktree_full_path, $discard, $output, $confirm_submodules)) {
         echo "Error: Failed to remove git worktree.\n";
         echo "Output: " . implode("\n", $output) . "\n";
         exit(1);
