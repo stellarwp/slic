@@ -179,126 +179,79 @@ if (!empty($orphaned_slic_stacks)) {
 echo "Phase 2: Checking for unregistered git worktrees...\n";
 echo str_repeat('-', 60) . "\n";
 
-// Use `git worktree list --porcelain` to get accurate worktree information
+// Use the worktrees git records for the target
 if ($target) {
 	$target_path = slic_worktree_target_path($target);
+	$git_worktrees = slic_worktree_list($target_path, $git_error);
 
-	if (is_dir($target_path . '/.git')) {
-		// Execute git worktree list --porcelain
-		$original_cwd = getcwd();
-		chdir($target_path);
+	if ($git_worktrees !== false) {
+		// Check each git worktree against registered slic stacks
+		foreach ($git_worktrees as $git_wt) {
+			$wt_path = $git_wt['path'] ?? null;
 
-		exec('git worktree list --porcelain 2>&1', $worktree_output, $worktree_return);
-		chdir($original_cwd);
-
-		if ($worktree_return === 0) {
-			// Parse porcelain output
-			$git_worktrees = [];
-			$current_worktree = [];
-
-			foreach ($worktree_output as $line) {
-				if (empty($line)) {
-					// Empty line marks end of entry
-					if (!empty($current_worktree)) {
-						$git_worktrees[] = $current_worktree;
-						$current_worktree = [];
-					}
-					continue;
-				}
-
-				// Parse key-value pairs
-				if (strpos($line, 'worktree ') === 0) {
-					$current_worktree['path'] = trim(substr($line, 9));
-				} elseif (strpos($line, 'HEAD ') === 0) {
-					$current_worktree['head'] = trim(substr($line, 5));
-				} elseif (strpos($line, 'branch ') === 0) {
-					$current_worktree['branch'] = trim(substr($line, 7));
-				} elseif (strpos($line, 'bare') === 0) {
-					$current_worktree['bare'] = true;
-				} elseif (strpos($line, 'detached') === 0) {
-					$current_worktree['detached'] = true;
-				} elseif (strpos($line, 'locked ') === 0) {
-					$current_worktree['locked'] = trim(substr($line, 7));
-				} elseif (strpos($line, 'prunable ') === 0) {
-					$current_worktree['prunable'] = trim(substr($line, 9));
-				}
+			if (!$wt_path) {
+				continue;
 			}
 
-			// Add last entry if exists
-			if (!empty($current_worktree)) {
-				$git_worktrees[] = $current_worktree;
+			// Skip the main repository (not a worktree)
+			if (realpath($wt_path) === realpath($target_path)) {
+				continue;
 			}
 
-			// Check each git worktree against registered slic stacks
-			foreach ($git_worktrees as $git_wt) {
-				$wt_path = $git_wt['path'] ?? null;
-
-				if (!$wt_path) {
-					continue;
-				}
-
-				// Skip the main repository (not a worktree)
-				if (realpath($wt_path) === realpath($target_path)) {
-					continue;
-				}
-
-				// Check if this worktree is next to the target, where slic creates worktrees
-				$parent_dir = dirname($wt_path);
-				if (realpath($parent_dir) !== realpath(dirname($target_path))) {
-					// Worktree is not in the expected location, skip it
-					continue;
-				}
-
-				$dir_name = basename($wt_path);
-
-				// Build expected stack ID
-				$expected_stack_id = $base_stack_id . '@' . $dir_name;
-
-				// Check if registered in slic
-				if (!isset($stacks[$expected_stack_id])) {
-					// Check if directory name matches target prefix pattern
-					if ($target && strpos($dir_name, $target . '-') === 0) {
-						$orphaned_git_worktrees[] = [
-							'path' => $wt_path,
-							'dir_name' => $dir_name,
-							'branch' => $git_wt['branch'] ?? 'unknown',
-							'expected_stack_id' => $expected_stack_id,
-							'head' => $git_wt['head'] ?? null,
-							'detached' => !empty($git_wt['detached']),
-							'locked' => $git_wt['locked'] ?? null,
-							'prunable' => $git_wt['prunable'] ?? null,
-						];
-						$issues_found = true;
-					}
-				}
+			// Check if this worktree is next to the target, where slic creates worktrees
+			$parent_dir = dirname($wt_path);
+			if (realpath($parent_dir) !== realpath(dirname($target_path))) {
+				// Worktree is not in the expected location, skip it
+				continue;
 			}
 
-			if (!empty($orphaned_git_worktrees)) {
-				echo "Found " . count($orphaned_git_worktrees) . " unregistered git worktree(s):\n\n";
-				foreach ($orphaned_git_worktrees as $idx => $orphan) {
-					echo "  [" . ($idx + 1) . "] Directory: {$orphan['path']}\n";
-					echo "      Branch: {$orphan['branch']}\n";
-					if ($orphan['detached']) {
-						echo "      Status: Detached HEAD\n";
-					}
-					if ($orphan['locked']) {
-						echo "      Locked: {$orphan['locked']}\n";
-					}
-					if ($orphan['prunable']) {
-						echo "      Prunable: {$orphan['prunable']}\n";
-					}
-					echo "      Suggested stack ID: {$orphan['expected_stack_id']}\n";
-					echo "\n";
+			$dir_name = basename($wt_path);
+
+			// Build expected stack ID
+			$expected_stack_id = $base_stack_id . '@' . $dir_name;
+
+			// Check if registered in slic
+			if (!isset($stacks[$expected_stack_id])) {
+				// Check if directory name matches target prefix pattern
+				if ($target && strpos($dir_name, $target . '-') === 0) {
+					$orphaned_git_worktrees[] = [
+						'path' => $wt_path,
+						'dir_name' => $dir_name,
+						'branch' => $git_wt['branch'] ?? 'unknown',
+						'expected_stack_id' => $expected_stack_id,
+						'head' => $git_wt['head'] ?? null,
+						'detached' => !empty($git_wt['detached']),
+						'locked' => $git_wt['locked'] ?? null,
+						'prunable' => $git_wt['prunable'] ?? null,
+					];
+					$issues_found = true;
 				}
-			} else {
-				echo "No unregistered git worktrees found.\n\n";
+			}
+		}
+
+		if (!empty($orphaned_git_worktrees)) {
+			echo "Found " . count($orphaned_git_worktrees) . " unregistered git worktree(s):\n\n";
+			foreach ($orphaned_git_worktrees as $idx => $orphan) {
+				echo "  [" . ($idx + 1) . "] Directory: {$orphan['path']}\n";
+				echo "      Branch: {$orphan['branch']}\n";
+				if ($orphan['detached']) {
+					echo "      Status: Detached HEAD\n";
+				}
+				if (null !== $orphan['locked']) {
+					echo "      Locked: " . ($orphan['locked'] !== '' ? $orphan['locked'] : '(no reason given)') . "\n";
+				}
+				if (null !== $orphan['prunable']) {
+					echo "      Prunable: {$orphan['prunable']}\n";
+				}
+				echo "      Suggested stack ID: {$orphan['expected_stack_id']}\n";
+				echo "\n";
 			}
 		} else {
-			echo "Warning: Could not list git worktrees.\n";
-			echo "Command output: " . implode("\n", $worktree_output) . "\n\n";
+			echo "No unregistered git worktrees found.\n\n";
 		}
 	} else {
-		echo "Target directory is not a git repository: $target_path\n\n";
+		echo "Warning: Could not list git worktrees.\n";
+		echo "Command output: $git_error\n\n";
 	}
 }
 
@@ -408,7 +361,7 @@ if (!empty($orphaned_git_worktrees)) {
 	foreach ($orphaned_git_worktrees as $idx => $orphan) {
 		echo "[" . ($idx + 1) . "] {$orphan['path']}\n";
 
-		if ($orphan['prunable']) {
+		if (null !== $orphan['prunable']) {
 			echo "    Status: Prunable (worktree directory is missing)\n";
 			echo "    Suggested action: Run 'git worktree prune' to clean up\n";
 		} else {

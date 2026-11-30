@@ -158,9 +158,10 @@ function slic_worktree_create_dir_name( $target, $branch ) {
  * @param string $target_path The path to the repository.
  * @param string $error       Set to git's output if git cannot read the repository.
  *
- * @return array[]|false The worktrees, each with the 'path' key and the 'head', 'branch' and 'locked' keys git reports;
- *                       'locked' is the lock reason, empty for a lock without one. False if git cannot read the
- *                       repository, as when it is missing or not the top of a git repository.
+ * @return array[]|false The worktrees, each with the 'path' key and the 'head', 'branch', 'detached', 'locked' and
+ *                       'prunable' keys git reports; 'locked' and 'prunable' are git's reason, empty when it gives
+ *                       none. False if git cannot read the repository, as when it is missing or not the top of a
+ *                       git repository.
  */
 function slic_worktree_list( $target_path, &$error = '' ) {
 	// Git walks up from a path that is not a repository, as an empty mount point, to the repository enclosing it.
@@ -205,6 +206,10 @@ function slic_worktree_list( $target_path, &$error = '' ) {
 			$current_worktree['branch'] = substr( $line, 18 );
 		} elseif ( $line === 'locked' || strpos( $line, 'locked ' ) === 0 ) {
 			$current_worktree['locked'] = trim( substr( $line, 6 ) );
+		} elseif ( $line === 'detached' ) {
+			$current_worktree['detached'] = true;
+		} elseif ( $line === 'prunable' || strpos( $line, 'prunable ' ) === 0 ) {
+			$current_worktree['prunable'] = trim( substr( $line, 8 ) );
 		}
 	}
 

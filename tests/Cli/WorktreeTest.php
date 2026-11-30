@@ -1427,6 +1427,34 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertSame( $kept, $exists, 'The answer should decide whether the worktree is removed.' );
 	}
 
+	public static function gitDirLayoutProvider(): array {
+		return [
+			'.git directory' => [ false ],
+			'.git file'      => [ true ],
+		];
+	}
+
+	#[DataProvider( 'gitDirLayoutProvider' )]
+	public function test_worktree_sync_reports_an_unregistered_worktree_with_its_branch_and_lock( bool $gitFile ): void {
+		$pluginDir = $this->setUpPluginsDir() . '/test-plugin';
+		if ( $gitFile ) {
+			// The repository keeps its git directory elsewhere, as a submodule does: `.git` is a file.
+			$this->git( $pluginDir, 'init -q --separate-git-dir ' . escapeshellarg( $this->createTempDir() . '/plugin.git' ) );
+		}
+		$this->initGitRepository( $pluginDir );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$worktreeDir = $pluginDir . '-wip';
+		$this->git( $pluginDir, 'worktree add -q ' . escapeshellarg( $worktreeDir ) . ' -b feat' );
+		$this->git( $pluginDir, 'worktree lock ' . escapeshellarg( $worktreeDir ) );
+
+		$output = $this->slicExec( 'worktree sync', $this->dockerMockEnv() );
+
+		$this->assertSame( $gitFile, is_file( $pluginDir . '/.git' ), 'The fixture should have the intended .git layout.' );
+		$this->assertStringContainsString( 'Unregistered git worktrees: 1', $output, 'Sync should find the unregistered worktree.' );
+		$this->assertMatchesRegularExpression( '/^\s+Branch: feat$/m', $output, 'Sync should show the branch name.' );
+		$this->assertStringContainsString( 'Locked: (no reason given)', $output, 'Sync should show a lock without a reason.' );
+	}
+
 	public static function autoRegisteredSubcommandProvider(): array {
 		return [
 			'remove' => [ 'remove', 'Worktree removed successfully.' ],
