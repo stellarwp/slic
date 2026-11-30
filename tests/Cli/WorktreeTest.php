@@ -442,6 +442,28 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_detached_worktree_is_not_offered_for_registration(): void {
+		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
+			$this->markTestSkipped( 'script is not installed.' );
+		}
+
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = dirname( $pluginDir ) . '/test-plugin-feature-x';
+		shell_exec( 'git -C ' . escapeshellarg( $pluginDir ) . ' worktree add -q --detach ' . escapeshellarg( $worktreeDir ) . ' 2>&1' );
+		chdir( $worktreeDir );
+
+		try {
+			$output = $this->slicExecInTerminal( 'stack info', "y\n" );
+			$list   = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'stack stop ' . escapeshellarg( realpath( dirname( $pluginDir ) ) . '@test-plugin-feature-x' ), $this->dockerMockEnv() );
+		}
+
+		$this->assertStringNotContainsString( 'Detected unregistered git worktree!', $output, 'A detached worktree has no branch to register it with.' );
+		$this->assertStringNotContainsString( 'test-plugin-feature-x', $list, 'A detached worktree should not be registered.' );
+	}
+
 	public function test_worktree_merge_merges_the_branch_not_a_tag_of_the_same_name(): void {
 		$pluginDir  = $this->setUpGitPluginStack();
 		$baseBranch = $this->git( $pluginDir, 'symbolic-ref --short HEAD' );

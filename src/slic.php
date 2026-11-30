@@ -679,7 +679,8 @@ function slic_current_stack() {
 		$detected = null;
 	}
 
-	if ( $detected ) {
+	// A detached worktree has no branch: registered as `HEAD`, `worktree remove` and `merge` could not find it.
+	if ( $detected && 'HEAD' !== $detected['branch'] ) {
 		echo "Detected unregistered git worktree!\n";
 		echo "  Target: {$detected['target']}\n";
 		echo "  Directory: {$detected['dir_name']}\n";
