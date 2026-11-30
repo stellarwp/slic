@@ -177,6 +177,11 @@ if ( $completing_stack_option ) {
 			break;
 
 		case 'airplane-mode':
+			// airplane-mode reads any argument but on as off, so it has no status.
+			$completer = new ToggleCompleter();
+			$completions = array_diff( $completer->get_completions( $current_word ), [ 'status' ] );
+			break;
+
 		case 'build-prompt':
 		case 'build-subdir':
 		case 'cache':

@@ -133,6 +133,14 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_airplane_mode_completes_only_the_arguments_it_accepts(): void {
+		$this->assertSame(
+			"on\noff",
+			$this->complete( [ 'slic', 'airplane-mode', '' ], 2 ),
+			'airplane-mode treats any argument but on as off, so status must not complete.'
+		);
+	}
+
 	public function test_a_leading_quiet_flag_does_not_hide_the_command(): void {
 		$this->assertContains(
 			'list',
