@@ -121,13 +121,12 @@ function service_running( string $service ) {
 /**
  * Quietly tears down the stack, silencing any error messages.
  *
- * @param string|null $stack_id The stack to tear down. If null, uses current stack.
  * @return int The process exit status.
  */
-function quietly_tear_down_stack( $stack_id = null ) {
+function quietly_tear_down_stack() {
 	ob_start();
-	setup_slic_env( root(), false, $stack_id );
-	$status = teardown_stack( true, $stack_id );
+	setup_slic_env( root() );
+	$status = teardown_stack( true );
 	ob_end_clean();
 
 	return $status;

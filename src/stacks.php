@@ -138,11 +138,10 @@ function slic_stacks_write_worktree_state_file($worktree_stack_id, $base_stack_i
  * code path triggers unregistration.
  *
  * @param string $stack_id The stack identifier to remove.
- * @param bool $cascade If true, also removes child worktree stacks.
  * @return bool True on success, false on failure.
  */
-function slic_stacks_unregister($stack_id, $cascade = false) {
-	return slic_stacks_with_lock(function() use ($stack_id, $cascade) {
+function slic_stacks_unregister($stack_id) {
+	return slic_stacks_with_lock(function() use ($stack_id) {
 		$stacks = slic_stacks_list();
 
 		if (!isset($stacks[$stack_id])) {
@@ -153,26 +152,14 @@ function slic_stacks_unregister($stack_id, $cascade = false) {
 		if (!slic_stacks_is_worktree($stack_id)) {
 			$worktrees = slic_stacks_get_worktrees($stack_id);
 			if (!empty($worktrees)) {
-				if (!$cascade) {
-					echo "Warning: Stack has " . count($worktrees) . " worktree(s). ";
-					echo "Remove them from this stack first:\n";
+				echo "Warning: Stack has " . count($worktrees) . " worktree(s). ";
+				echo "Remove them from this stack first:\n";
 
-					foreach ($worktrees as $wt_id => $wt_state) {
-						echo "  slic worktree remove " . ($wt_state['worktree_branch'] ?? $wt_state['worktree_dir']) . "\n";
-					}
-
-					return false;
+				foreach ($worktrees as $wt_id => $wt_state) {
+					echo "  slic worktree remove " . ($wt_state['worktree_branch'] ?? $wt_state['worktree_dir']) . "\n";
 				}
 
-				// Remove all worktrees and their state files
-				foreach (array_keys($worktrees) as $wt_id) {
-					// Clean up worktree state file
-					$wt_state_file = slic_stacks_get_state_file($wt_id);
-					if (file_exists($wt_state_file)) {
-						@unlink($wt_state_file);
-					}
-					unset($stacks[$wt_id]);
-				}
+				return false;
 			}
 		}
 
@@ -621,21 +608,6 @@ function slic_stacks_xdebug_server_name($stack_id) {
  */
 function slic_stacks_count() {
 	return count(slic_stacks_list());
-}
-
-/**
- * Gets the single stack if only one exists, null otherwise.
- *
- * @return array|null The single stack's data or null.
- */
-function slic_stacks_get_single() {
-	$stacks = slic_stacks_list();
-
-	if (count($stacks) !== 1) {
-		return null;
-	}
-
-	return reset($stacks);
 }
 
 /**
