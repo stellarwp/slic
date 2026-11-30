@@ -233,6 +233,16 @@ function command_stack_stop( $stack_id = null ) {
 		return;
 	}
 
+	// A base stack with worktrees cannot be unregistered: refuse before bringing it down.
+	$worktrees = slic_stacks_get_worktrees( $stack_id );
+	if ( ! empty( $worktrees ) ) {
+		echo magenta( "Stack has " . count( $worktrees ) . " worktree(s). Remove them from this stack first:" . PHP_EOL );
+		foreach ( $worktrees as $wt_state ) {
+			echo colorize( "  <light_cyan>slic worktree remove " . ( $wt_state['worktree_branch'] ?? $wt_state['worktree_dir'] ) . "</light_cyan>" . PHP_EOL );
+		}
+		exit( 1 );
+	}
+
 	echo colorize( "Stopping stack: <yellow>{$stack_id}</yellow>" . PHP_EOL );
 
 	// Call the command_stop function with the specific stack
