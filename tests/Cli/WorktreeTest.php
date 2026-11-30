@@ -1175,6 +1175,47 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[SLIC_PHP_VERSION=8\.3\]$#', 'Stopping a worktree stack should use the PHP version set in the worktree.' );
 	}
 
+	public function test_init_in_a_worktree_writes_the_test_configuration_into_the_worktree(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeDir = dirname( $pluginDir ) . '/test-plugin-feature-x';
+
+		chdir( $worktreeDir );
+		try {
+			$output  = $this->slicExec( 'init', $this->dockerMockEnv() );
+			$written = [ is_file( $worktreeDir . '/codeception.slic.yml' ), is_file( $worktreeDir . '/.env.testing.slic' ) ];
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'Finished initializing test-plugin', $output, 'Initializing a worktree target should finish.' );
+		$this->assertSame( [ true, true ], $written, 'Initializing a worktree target should write the slic test configuration where `slic run` reads it.' );
+		$this->assertFileDoesNotExist( $pluginDir . '/codeception.slic.yml', 'Initializing a worktree target should not write into the base checkout.' );
+	}
+
+	public function test_init_in_a_worktree_refuses_a_branch_other_than_the_worktree_branch(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$baseBranch = $this->git( $pluginDir, 'branch --show-current' );
+		$this->git( $pluginDir, 'branch other-branch' );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeDir = dirname( $pluginDir ) . '/test-plugin-feature-x';
+
+		chdir( $worktreeDir );
+		try {
+			$output   = $this->slicExec( 'init test-plugin other-branch', $this->dockerMockEnv() );
+			$branches = [ $this->git( $pluginDir, 'branch --show-current' ), $this->git( $worktreeDir, 'branch --show-current' ) ];
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'feature-x', $output, 'Refusing the branch should name the worktree branch.' );
+		$this->assertStringNotContainsString( 'Finished initializing', $output, 'Initializing a worktree with another branch should stop.' );
+		$this->assertSame( [ $baseBranch, 'feature-x' ], $branches, 'Initializing a worktree with another branch should switch no checkout.' );
+		$this->assertFileDoesNotExist( $worktreeDir . '/codeception.slic.yml', 'Initializing a worktree with another branch should write nothing.' );
+	}
+
 	private function setUpGitPluginStack(): string {
 		$pluginDir = $this->setUpPluginsDir() . '/test-plugin';
 		$this->initGitRepository( $pluginDir );

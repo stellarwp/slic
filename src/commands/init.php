@@ -48,6 +48,17 @@ if ( empty( $plugin ) ) {
 	echo light_cyan( "Using {$plugin}" . PHP_EOL );
 }
 
+// A worktree stack's target is its worktree, which stays on the branch it was registered with.
+$stack_id = slic_current_stack();
+if ( null !== $branch && $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
+	$stack = slic_stacks_get( $stack_id );
+
+	if ( explode( '/', $plugin )[0] === ( $stack['worktree_target'] ?? null ) && $branch !== ( $stack['worktree_branch'] ?? null ) ) {
+		echo magenta( "This worktree stack uses the {$stack['worktree_branch']} branch of {$stack['worktree_target']}: run `{$cli_name} init {$plugin}` without a branch, or add a worktree for {$branch}." . PHP_EOL );
+		exit( 1 );
+	}
+}
+
 clone_plugin( $plugin, $branch );
 
 // Since the `init` command is also the one that will rebuild assets, we need to switch branch if required.

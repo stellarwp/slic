@@ -1250,7 +1250,7 @@ function clone_plugin( $plugin, $branch = null ) {
  * @param string $plugin The plugin name, e.g. 'the-events-calendar` or `event-tickets`.
  */
 function setup_plugin_tests( $plugin ) {
-	$plugin_path    = slic_plugins_dir() . '/' . $plugin;
+	$plugin_path    = get_project_local_path( $plugin );
 	$relative_paths = [ '' ];
 
 	if ( file_exists( "{$plugin_path}/common" ) ) {
@@ -1915,7 +1915,7 @@ function switch_plugin_branch( $branch, $plugin = null ) {
 	}
 
 	$plugin     = null === $plugin ? slic_target() : $plugin;
-	$plugin_dir = slic_plugins_dir( $plugin );
+	$plugin_dir = get_project_local_path( $plugin );
 
 	echo light_cyan( "Temporarily using {$plugin}" . PHP_EOL );
 
