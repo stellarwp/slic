@@ -755,3 +755,18 @@ function get_stack_env_file( $stack_id = null ) {
 
 	return slic_stacks_get_state_file( $stack_id );
 }
+
+/**
+ * Returns the environment slic started with, recorded on the first call, before any env file loaded into it.
+ *
+ * @return array<string,string> The environment variables slic started with.
+ */
+function slic_initial_environment() {
+	static $environment = null;
+
+	if ( null === $environment ) {
+		$environment = getenv();
+	}
+
+	return $environment;
+}

@@ -163,6 +163,33 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stack_info_and_list_show_another_stacks_port_without_the_current_stacks_subdirectory(): void {
+		// Stack B uses a plugin that sets the XDebug port.
+		$stackB = realpath( $this->setUpPluginsDir( 'test-plugin' ) );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		file_put_contents( $stackB . '/test-plugin/.env.slic.local', "XDP=51234\n" );
+
+		// A stack migrated from 2.x has no subdirectory setting.
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( $stackB ), 0, 8 );
+		file_put_contents( $stateFile, preg_replace( '/^SLIC_CURRENT_PROJECT_SUBDIR=.*\n?/m', '', (string) file_get_contents( $stateFile ) ) );
+
+		// Ask from stack A, which uses a subdirectory of its plugin.
+		$stackA = $this->setUpPluginsDir( 'plug' );
+		mkdir( $stackA . '/plug/common' );
+		$this->slicExec( 'use plug/common', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString(
+			'XDebug Port: 51234',
+			$this->slicExec( 'stack info ' . escapeshellarg( $stackB ), $this->dockerMockEnv() ),
+			'stack info B from A should not use A\'s subdirectory.'
+		);
+		$this->assertStringContainsString(
+			'XDebug: 51234',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'stack list from A should not use A\'s subdirectory.'
+		);
+	}
+
 	public function test_stack_stop_removes_stack(): void {
 		// Create the stack manually to avoid tearDown trying to stop it again.
 		$pluginsDir = Directory::createTemp()

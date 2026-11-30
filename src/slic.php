@@ -288,6 +288,9 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null ) {
 
 	$set = true;
 
+	// Record the environment slic started with before any env file loads into it.
+	slic_initial_environment();
+
 	// Keep the shell's XDP before any env file can overwrite it: $_SERVER lacks it when variables_order has no S.
 	if ( null === env_var_backup( 'XDP' ) ) {
 		backup_env_var( 'XDP' );
