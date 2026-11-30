@@ -770,3 +770,16 @@ function slic_initial_environment() {
 
 	return $environment;
 }
+
+/**
+ * Puts back the environment slic started with, so no setting loaded since then carries over.
+ */
+function slic_restore_initial_environment() {
+	$initial_env = slic_initial_environment();
+	foreach ( array_diff_key( getenv(), $initial_env ) as $key => $value ) {
+		putenv( $key );
+	}
+	foreach ( $initial_env as $key => $value ) {
+		putenv( "{$key}={$value}" );
+	}
+}

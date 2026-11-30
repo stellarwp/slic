@@ -1064,13 +1064,7 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 	$saved_env = getenv();
 
 	// Start from the environment slic started with, so no setting of the stack it runs in carries over.
-	$initial_env = slic_initial_environment();
-	foreach ( array_diff_key( $saved_env, $initial_env ) as $key => $value ) {
-		putenv( $key );
-	}
-	foreach ( $initial_env as $key => $value ) {
-		putenv( "{$key}={$value}" );
-	}
+	slic_restore_initial_environment();
 
 	load_env_file( $root_dir . '/.env.slic' );
 	if ( is_file( $root_dir . '/.env.slic.local' ) ) {

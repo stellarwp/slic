@@ -37,6 +37,21 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stopping_another_stack_does_not_carry_over_a_setting_of_the_current_target(): void {
+		$otherStack = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		// Run from a stack whose target sets a value the other stack lacks.
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "DOCKER_CONTEXT=current-stack-context\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'stack stop ' . escapeshellarg( $otherStack ), $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled(
+			'# down .*\[DOCKER_CONTEXT=\]$#',
+			'Stopping another stack should not use a setting of the current stack\'s target.'
+		);
+	}
+
 	public function test_stack_list_shows_registered_stacks(): void {
 		$pluginsDir = $this->setUpPluginsDir();
 
