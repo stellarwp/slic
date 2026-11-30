@@ -179,6 +179,37 @@ class UseTest extends BaseTestCase {
 		$this->assertEmpty( is_file( $registry ) ? json_decode( (string) file_get_contents( $registry ), true ) : [], 'No stack should be registered.' );
 	}
 
+	public function test_use_switches_the_target_in_the_state_file_and_registry_together(): void {
+		$pluginsDir = realpath( $this->setUpPluginsDir( 'first-plugin' ) );
+		mkdir( $pluginsDir . '/second-plugin' );
+		file_put_contents( $pluginsDir . '/second-plugin/plugin.php', "<?php\n/**\n * Plugin Name: Second Plugin\n */" );
+		$this->slicExec( 'use first-plugin', $this->dockerMockEnv() );
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( $pluginsDir ), 0, 8 );
+		$registry  = self::slicRoot() . '/.env.slic.stacks';
+		$target    = static fn() => json_decode( (string) file_get_contents( $registry ), true )[ $pluginsDir ]['target'] ?? null;
+		// Holding the registry lock, as another `slic use` would, must keep this one from switching only the state file.
+		$lock = fopen( $registry . '.lock', 'c' );
+		flock( $lock, LOCK_EX );
+
+		try {
+			$this->slicExec( 'use second-plugin >/dev/null 2>&1 &', $this->dockerMockEnv() );
+			for ( $i = 0; $i < 20 && ! str_contains( (string) file_get_contents( $stateFile ), 'SLIC_CURRENT_PROJECT=second-plugin' ); $i++ ) {
+				usleep( 100000 );
+			}
+			$stateWhileLocked = (string) file_get_contents( $stateFile );
+		} finally {
+			flock( $lock, LOCK_UN );
+			fclose( $lock );
+		}
+		for ( $i = 0; $i < 50 && 'second-plugin' !== $target(); $i++ ) {
+			usleep( 100000 );
+		}
+
+		$this->assertStringContainsString( 'SLIC_CURRENT_PROJECT=first-plugin', $stateWhileLocked, 'The state file must not change apart from the registry.' );
+		$this->assertSame( 'second-plugin', $target() );
+		$this->assertStringContainsString( 'SLIC_CURRENT_PROJECT=second-plugin', (string) file_get_contents( $stateFile ) );
+	}
+
 	public function test_use_invalid_target_shows_error(): void {
 		$this->setUpPluginsDir();
 

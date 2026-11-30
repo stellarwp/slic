@@ -964,11 +964,19 @@ function slic_switch_target( $target, $stack_id = null ) {
 		}
 	}
 
-	write_env_file( $run_settings_file, $env_values, true );
-
-	// Update the stack registry with the target so worktree commands can access it
+	// Update the state file, and the registry the worktree commands read the target from, under one lock: a concurrent switch must not split them.
 	require_once __DIR__ . '/stacks.php';
-	if ( ! slic_stacks_update( $stack_id, [ 'target' => $target ] ) ) {
+	$registered = slic_stacks_with_lock( static function () use ( $run_settings_file, $env_values, $stack_id, $target ) {
+		write_env_file( $run_settings_file, $env_values, true );
+		$stacks = slic_stacks_list();
+		if ( ! isset( $stacks[ $stack_id ] ) ) {
+			return false;
+		}
+		$stacks[ $stack_id ]['target'] = $target;
+
+		return slic_stacks_write_registry( $stacks );
+	} );
+	if ( ! $registered ) {
 		echo magenta( "Warning: Could not update stack registry with target." . PHP_EOL );
 		echo magenta( "Worktree commands may not work correctly." . PHP_EOL );
 	}
