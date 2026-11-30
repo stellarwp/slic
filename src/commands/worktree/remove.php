@@ -47,6 +47,7 @@ if (!$worktree_dir) {
     exit(1);
 }
 
+$worktree_dir = slic_worktree_find_dir($base_stack_id, $target, $branch, $worktree_dir);
 $worktree_stack_id = $base_stack_id . '@' . $worktree_dir;
 
 // Check if stack exists

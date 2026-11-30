@@ -1347,6 +1347,36 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDirectoryDoesNotExist( $worktreeDir, 'The worktree directory should be removed.' );
 	}
 
+	public static function autoRegisteredSubcommandProvider(): array {
+		return [
+			'remove' => [ 'remove', 'Worktree removed successfully.' ],
+			'merge'  => [ 'merge', 'Worktree merged and removed successfully!' ],
+		];
+	}
+
+	#[DataProvider( 'autoRegisteredSubcommandProvider' )]
+	public function test_worktree_subcommands_find_an_auto_registered_worktree_whose_directory_is_not_named_after_its_branch( string $subcommand, string $expected ): void {
+		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
+			$this->markTestSkipped( 'script is not installed.' );
+		}
+
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-wip';
+		$this->git( $pluginDir, 'worktree add -q ' . escapeshellarg( $worktreeDir ) . ' -b fix/x' );
+		chdir( $worktreeDir );
+		$registered = $this->slicExecInTerminal( 'stack info', "y\n" );
+		chdir( dirname( $pluginDir ) );
+		$this->commitFile( $worktreeDir, 'feature.txt', 'feature' );
+
+		$output = $this->slicExec( "worktree {$subcommand} fix/x -y", $this->dockerMockEnv() );
+		$list   = $this->slicExec( 'worktree list', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Registered successfully!', $registered, 'The worktree should be auto-registered.' );
+		$this->assertStringContainsString( $expected, $output, "{$subcommand} should find the worktree by its registered branch." );
+		$this->assertDirectoryDoesNotExist( $worktreeDir, "{$subcommand} should remove the worktree directory." );
+		$this->assertStringContainsString( 'No slic worktree stacks registered.', $list, "{$subcommand} should unregister the worktree stack." );
+	}
+
 	private function setUpGitPluginStack(): string {
 		$pluginDir = $this->setUpPluginsDir() . '/test-plugin';
 		$this->initGitRepository( $pluginDir );

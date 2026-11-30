@@ -440,6 +440,28 @@ function slic_worktree_is_existing( $target_path, $worktree_path, $expected_bran
 }
 
 /**
+ * Returns the directory name of the worktree registered for a branch, or the one `slic worktree add` builds for it.
+ *
+ * `slic here` registers a worktree under its own directory name, which need not be built from the branch.
+ *
+ * @param string $base_stack_id The base stack the worktree belongs to.
+ * @param string $target        The target plugin or theme name.
+ * @param string $branch        The branch checked out in the worktree.
+ * @param string $worktree_dir  The directory name built from the target and branch.
+ *
+ * @return string The worktree directory name.
+ */
+function slic_worktree_find_dir( $base_stack_id, $target, $branch, $worktree_dir ) {
+	foreach ( slic_stacks_get_worktrees( $base_stack_id ) as $wt_state ) {
+		if ( ( $wt_state['worktree_target'] ?? null ) === $target && ( $wt_state['worktree_branch'] ?? null ) === $branch && ! empty( $wt_state['worktree_dir'] ) ) {
+			return $wt_state['worktree_dir'];
+		}
+	}
+
+	return $worktree_dir;
+}
+
+/**
  * Removes a git worktree without discarding changes saved in it since slic last checked it.
  *
  * Git removes a worktree with submodules only with `--force`, clean or not: a clean one is then forced.
