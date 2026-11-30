@@ -1480,6 +1480,8 @@ function slic_info() {
 			'SLIC_GID',
 			'MYSQL_ROOT_PASSWORD',
 			'WORDPRESS_HTTP_PORT',
+			'SLIC_DB_LOCALHOST_PORT',
+			'SLIC_REDIS_LOCALHOST_PORT',
 			'SSH_AUTH_SOCK',
 		]
 	);
@@ -1505,10 +1507,13 @@ function slic_info() {
 	}
 	echo PHP_EOL;
 
-	// Without a pinned port, the stack is published on the port Docker assigned to it.
+	// Without a pinned port, a service is published on the port Docker assigned to it.
 	$docker_ports = [];
-	if ( $stack_id && ! getenv( 'WORDPRESS_HTTP_PORT' ) && slic_stacks_ensure_ports( $stack_id ) && isset( slic_stacks_get( $stack_id )['ports']['wp'] ) ) {
-		$docker_ports['WORDPRESS_HTTP_PORT'] = (string) slic_stacks_get( $stack_id )['ports']['wp'];
+	$stack_ports  = $stack_id && slic_stacks_ensure_ports( $stack_id ) ? ( slic_stacks_get( $stack_id )['ports'] ?? [] ) : [];
+	foreach ( [ 'WORDPRESS_HTTP_PORT' => 'wp', 'SLIC_DB_LOCALHOST_PORT' => 'mysql', 'SLIC_REDIS_LOCALHOST_PORT' => 'redis' ] as $key => $port_key ) {
+		if ( ! getenv( $key ) && isset( $stack_ports[ $port_key ] ) ) {
+			$docker_ports[ $key ] = (string) $stack_ports[ $port_key ];
+		}
 	}
 
 	echo colorize( "<yellow>Current configuration:</yellow>" . PHP_EOL );

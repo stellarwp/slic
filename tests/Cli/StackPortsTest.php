@@ -40,14 +40,18 @@ class StackPortsTest extends BaseTestCase {
 		}
 	}
 
-	public function test_info_reports_the_wordpress_port_docker_assigned(): void {
+	public function test_info_reports_the_ports_docker_assigned(): void {
 		$this->setUpPluginsDir();
 
-		$this->assertMatchesRegularExpression(
-			'/- WORDPRESS_HTTP_PORT: 44444$/m',
-			$this->slicExec( 'info', $this->runningStackEnv( 'wordpress=44444,db=55555,redis=56666' ) ),
-			'Without a pinned port, info should report the port Docker assigned to the stack.'
-		);
+		$output = $this->slicExec( 'info', $this->runningStackEnv( 'wordpress=44444,db=55555,redis=56666' ) );
+
+		foreach ( [ 'WORDPRESS_HTTP_PORT' => 44444, 'SLIC_DB_LOCALHOST_PORT' => 55555, 'SLIC_REDIS_LOCALHOST_PORT' => 56666 ] as $key => $port ) {
+			$this->assertMatchesRegularExpression(
+				"/- {$key}: {$port}$/m",
+				$output,
+				"Without a pinned port, info should report the {$key} Docker assigned to the stack."
+			);
+		}
 	}
 
 	public function test_stack_info_reports_the_ports_docker_assigned_last(): void {
