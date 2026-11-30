@@ -481,8 +481,6 @@ if ( $subcommand === 'show' ) {
 			echo colorize( "Please specify shell explicitly: <light_cyan>{$cli_name} completion show [bash|zsh|fish]</light_cyan>" . PHP_EOL );
 			exit( 1 );
 		}
-
-		echo colorize( "Auto-detected shell: <yellow>{$shell}</yellow>" . PHP_EOL );
 	}
 
 	if ( ! in_array( $shell, [ 'bash', 'zsh', 'fish' ] ) ) {

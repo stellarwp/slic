@@ -12,7 +12,8 @@ namespace StellarWP\Slic\Completions;
  *
  * Returns completions for the 'worktree' command:
  * - Subcommands: add, list, merge, remove, sync
- * - Git branch names of the stack target's repository for 'add', 'merge', and 'remove' subcommands
+ * - Git branch names of the stack target's repository for the 'merge' and 'remove' subcommands; 'add' always creates
+ *   a new branch, so it completes none
  *
  * @package StellarWP\Slic\Completions
  */
@@ -29,7 +30,7 @@ class WorktreeCompleter {
 	 *
 	 * @var array
 	 */
-	private const BRANCH_SUBCOMMANDS = [ 'add', 'merge', 'remove' ];
+	private const BRANCH_SUBCOMMANDS = [ 'merge', 'remove' ];
 
 	/**
 	 * Gets completions for the 'worktree' command.

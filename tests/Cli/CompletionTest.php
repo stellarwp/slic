@@ -15,11 +15,22 @@ class CompletionTest extends BaseTestCase {
 	public function test_worktree_branches_come_from_the_target_repository(): void {
 		$this->setUpGitTargetStackWithBranch( 'only-in-target' );
 
-		// The stack root is not a git repository; `worktree add` works on the target's repository.
+		// The stack root is not a git repository; `worktree merge` works on the target's repository.
 		$this->assertContains(
 			'only-in-target',
-			explode( "\n", $this->complete( [ 'slic', 'worktree', 'add', '' ], 3 ) ),
+			explode( "\n", $this->complete( [ 'slic', 'worktree', 'merge', '' ], 3 ) ),
 			'Branch completions should come from the repository of the stack target.'
+		);
+	}
+
+	public function test_worktree_add_completes_no_existing_branch(): void {
+		$this->setUpGitTargetStackWithBranch( 'only-in-target' );
+
+		// `worktree add` always creates a new branch, so an existing one would fail or be cut from the wrong commit.
+		$this->assertNotContains(
+			'only-in-target',
+			explode( "\n", $this->complete( [ 'slic', 'worktree', 'add', '' ], 3 ) ),
+			'worktree add should not complete existing branches.'
 		);
 	}
 
@@ -40,7 +51,7 @@ class CompletionTest extends BaseTestCase {
 		// A site stack is the site directory; its plugins live in wp-content/plugins.
 		$this->assertContains(
 			'only-in-site-target',
-			explode( "\n", $this->complete( [ 'slic', 'worktree', 'add', '' ], 3 ) ),
+			explode( "\n", $this->complete( [ 'slic', 'worktree', 'merge', '' ], 3 ) ),
 			'Branch completions of a site stack should come from the target in its plugins directory.'
 		);
 	}
@@ -344,6 +355,17 @@ class CompletionTest extends BaseTestCase {
 			'_slic_completions',
 			$output,
 			'The output should contain the bash completion function.'
+		);
+	}
+
+	public function test_completion_show_with_a_detected_shell_prints_only_the_script(): void {
+		$output = $this->slicExec( 'completion show', [ 'SHELL' => '/bin/zsh' ] );
+
+		// The output is redirected to a completion file, and compinit only loads one whose first line is the compdef.
+		$this->assertStringStartsWith(
+			'#compdef slic',
+			$output,
+			'completion show without a shell should print only the detected shell\'s script.'
 		);
 	}
 

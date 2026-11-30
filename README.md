@@ -925,7 +925,7 @@ Once installed, you can tab-complete:
 - **Commands**: `slic <TAB>` shows all available commands
 - **Targets**: `slic use <TAB>` shows all valid plugins/themes
 - **Subcommands**: `slic stack <TAB>` shows `list`, `stop`, `info`
-- **Git branches**: `slic worktree add <TAB>` shows available branches
+- **Git branches**: `slic worktree merge <TAB>` and `slic worktree remove <TAB>` show available branches
 - **Stack paths**: `slic --stack=<TAB>` shows registered stack paths
 - **Toggle options**: `slic xdebug <TAB>` shows `on`, `off`, `status`, etc.
 - **PHP versions**: `slic php-version set <TAB>` shows `7.4`, `8.0`, `8.1`, `8.2`, `8.3`
