@@ -104,7 +104,7 @@ more details on any of the subcommands, simply type: `slic [subcommand] help`.
 
 ### Tell `slic` how to find your project
 
-The `slic` command needs a place to look for plugins, themes, and WordPress. By default, `slic` creates a `_plugins` and `_wordpress` directory within the local checkout of `slic`. In most cases, however, developers like to run automated tests against the paths where they are actively working on code – which likely lives elsewhere.
+The `slic` command needs a place to look for plugins, themes, and WordPress. By default, `slic` creates a `_wordpress` directory within the local checkout of `slic`, and a `_plugins` directory in the directory it runs in: a relative `SLIC_PLUGINS_DIR`, the default `./_plugins` included, is resolved from there, so run from the checkout it is inside it. In most cases, however, developers like to run automated tests against the paths where they are actively working on code – which likely lives elsewhere.
 
 Good news! You can use the `slic here` sub-command to create a **stack** that points to the directories you want to work with.
 
