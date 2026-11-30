@@ -52,6 +52,24 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
+		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
+		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';
+		$lock     = fopen( $lockFile, 'c' );
+		$this->assertTrue( flock( $lock, LOCK_EX ), 'The test should hold the registry lock.' );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'here', $this->dockerMockEnv() );
+		} finally {
+			flock( $lock, LOCK_UN );
+			fclose( $lock );
+		}
+
+		$this->assertStringContainsString( 'Another slic process may be running', $output );
+		$this->assertStringNotContainsString( 'remove', $output, 'The lock timeout should not suggest removing the lock file.' );
+	}
+
 	public function test_stack_list_shows_registered_stacks(): void {
 		$pluginsDir = $this->setUpPluginsDir();
 

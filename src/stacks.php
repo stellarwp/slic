@@ -272,8 +272,7 @@ function slic_stacks_with_lock(callable $callback) {
 			if ($attempts++ >= $max_attempts) {
 				throw new \RuntimeException(
 					"Cannot acquire lock on registry after 5 seconds. " .
-					"Another slic process may be running. " .
-					"If stuck, remove: $lock_file"
+					"Another slic process may be running; wait for it to finish, then try again."
 				);
 			}
 			usleep(100000); // 100ms
