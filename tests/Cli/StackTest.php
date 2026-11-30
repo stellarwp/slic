@@ -95,6 +95,43 @@ class StackTest extends BaseTestCase {
 		$this->assertFileDoesNotExist( $marker, "Listing stacks should not run an executable another stack's target file names." );
 	}
 
+	/**
+	 * Writes `docker` and `timeout` scripts that create a marker file, to put first in a target's PATH.
+	 *
+	 * @return array{0: string, 1: string} The directory holding the scripts and the marker file they create.
+	 */
+	private function createMarkerExecutables(): array {
+		$marker = $this->createTempDir() . '/ran';
+		$binDir = $this->createTempDir();
+		foreach ( [ 'docker', 'timeout' ] as $name ) {
+			file_put_contents( "{$binDir}/{$name}", "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+			chmod( "{$binDir}/{$name}", 0755 );
+		}
+
+		return [ $binDir, $marker ];
+	}
+
+	public function test_listing_stacks_does_not_run_an_executable_found_on_a_path_or_docker_config_another_stacks_target_sets(): void {
+		[ $binDir, $marker ] = $this->createMarkerExecutables();
+		$otherDir = $this->setUpPluginsDir();
+		// A Docker config directory can name CLI plugins and hooks that Docker runs: it chooses executables as PATH does.
+		file_put_contents( $otherDir . '/test-plugin/.env.slic.local', "PATH={$binDir}:" . getenv( 'PATH' ) . "\nDOCKER_CONFIG={$binDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->setUpPluginsDir();
+		@unlink( $marker );
+
+		$this->slicExec( 'stack list', $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+		$this->assertFileDoesNotExist( $marker, "Listing stacks should not run an executable on a PATH another stack's target file sets." );
+		$project = preg_quote( 'slic_' . substr( md5( realpath( $otherDir ) ), 0, 8 ), '#' );
+		$this->assertDockerCalled( "#project={$project}\\b#", 'The other stack should be looked up in Docker.' );
+		$this->assertDockerCalled(
+			'#project=' . $project . '\\b.*\\[DOCKER_CONFIG=' . preg_quote( $binDir, '#' ) . '\\]$#',
+			"The other stack should not be looked up with the Docker config directory its target file sets.",
+			false
+		);
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';

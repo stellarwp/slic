@@ -1056,10 +1056,12 @@ function slic_stacks_migrate_legacy() {
 	echo colorize( "Your previous configuration has been backed up to .env.slic.run.backup" . PHP_EOL . PHP_EOL );
 
 	// Rewriting a custom Docker endpoint into another command misreads one setting or another: show the settings instead.
-	$docker_settings = slic_stacks_in_environment( $legacy_env, $stack_id, static function () {
+	$docker_settings = slic_stacks_in_environment( $legacy_env, $stack_id, static function ( $target_path ) {
+		// A target's Docker config directory is not loaded, as it can name executables Docker runs: read it only to show it.
+		$target_env      = '' !== $target_path && is_file( $target_path . '/.env.slic.local' ) ? read_env_file( $target_path . '/.env.slic.local' ) : [];
 		$docker_settings = [];
 		foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] as $key ) {
-			$value = (string) getenv( $key );
+			$value = 'DOCKER_CONFIG' === $key && isset( $target_env[ $key ] ) ? $target_env[ $key ] : (string) getenv( $key );
 			if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
 				$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
 			}
@@ -1086,7 +1088,8 @@ function slic_stacks_migrate_legacy() {
  * Runs a callback in the environment slic runs a stack in, set up as setup_slic_env() does, then restores this one.
  *
  * The .env files load in setup_slic_env()'s order: the root `.env.slic` and `.env.slic.local`, the stack's run settings,
- * with the target-overridable mounts put back to the stack's own, then the `.env.slic.local` of the stack's target.
+ * with the target-overridable mounts put back to the stack's own, then the Docker endpoint settings of the `.env.slic.local`
+ * of the stack's target, the only ones the stack is inspected with.
  *
  * @param array<string,string> $stack_env The stack's run settings: `.env.slic.run` and the stack's state file, in order.
  * @param string               $stack_id  The stack.
@@ -1107,10 +1110,6 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 	if ( is_file( $root_dir . '/.env.slic.local' ) ) {
 		load_env_file( $root_dir . '/.env.slic.local' );
 	}
-	$trusted_bins = [
-		'SLIC_DOCKER_BIN'         => getenv( 'SLIC_DOCKER_BIN' ),
-		'SLIC_DOCKER_COMPOSE_BIN' => getenv( 'SLIC_DOCKER_COMPOSE_BIN' ),
-	];
 	$configured_mounts = [];
 	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
 		$configured_mounts[ $key ] = getenv( $key );
@@ -1130,11 +1129,12 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 	if ( '' === $target_path || ! is_dir( $target_path ) ) {
 		$target_path = '';
 	} elseif ( is_file( $target_path . '/.env.slic.local' ) ) {
-		load_env_file( $target_path . '/.env.slic.local' );
-	}
-	// Another checkout's files must not choose the executable slic runs: keep the Docker binaries slic's own settings set.
-	foreach ( $trusted_bins as $key => $value ) {
-		putenv( false === $value ? $key : "{$key}={$value}" );
+		// Another checkout's file only says how to reach Docker: what slic runs, as PATH, the Docker binaries or the Docker
+		// config directory, whose plugins and hooks Docker runs, stays slic's own.
+		$docker_endpoint_keys = array_flip( [ 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] );
+		foreach ( array_intersect_key( read_env_file( $target_path . '/.env.slic.local' ), $docker_endpoint_keys ) as $key => $value ) {
+			putenv( "{$key}={$value}" );
+		}
 	}
 
 	$result = $callback( $target_path );
