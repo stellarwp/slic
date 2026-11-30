@@ -300,6 +300,27 @@ class StackTest extends BaseTestCase {
 		$this->assertDirectoryDoesNotExist( $site, 'Stopping the stack should not recreate its directory.' );
 	}
 
+	public static function stackSelectionProvider(): array {
+		return [
+			'--stack'    => [ true ],
+			'SLIC_STACK' => [ false ],
+		];
+	}
+
+	#[DataProvider( 'stackSelectionProvider' )]
+	public function test_stack_stop_with_several_stacks_stops_the_selected_stack( bool $option ): void {
+		$selected = realpath( $this->setUpPluginsDir() );
+		$this->setUpPluginsDir();
+
+		$this->slicExec(
+			( $option ? '--stack=' . escapeshellarg( $selected ) . ' ' : '' ) . 'stack stop',
+			( $option ? [] : [ 'SLIC_STACK' => $selected ] ) + $this->dockerMockLogEnv()
+		);
+
+		$this->assertDockerCalled( '#^-p slic_' . substr( md5( $selected ), 0, 8 ) . ' .* down #', 'The selected stack should be brought down.' );
+		$this->assertStringNotContainsString( $selected . PHP_EOL, $this->slicExec( 'stack list' ), 'The selected stack should be unregistered.' );
+	}
+
 	public function test_stack_stop_all_stops_all_stacks(): void {
 		$dirA = $this->setUpPluginsDir( 'plugin-alpha' );
 		$dirB = $this->setUpPluginsDir( 'plugin-beta' );

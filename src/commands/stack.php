@@ -88,6 +88,11 @@ switch ( $subcommand ) {
 		if ( $stack_path === 'all' ) {
 			command_stack_stop_all( $force_yes );
 		} else {
+			// With no stack named, stop the one selected with --stack or SLIC_STACK.
+			global $SLIC_STACK_OVERRIDE;
+			if ( null === $target_stack_id && ( ! empty( $SLIC_STACK_OVERRIDE ) || getenv( 'SLIC_STACK' ) ) ) {
+				$target_stack_id = slic_current_stack();
+			}
 			command_stack_stop( $target_stack_id );
 		}
 		break;
