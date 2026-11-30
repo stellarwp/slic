@@ -440,6 +440,64 @@ function slic_worktree_is_existing( $target_path, $worktree_path, $expected_bran
 }
 
 /**
+ * Removes a git worktree without discarding changes saved in it since slic last checked it.
+ *
+ * Git removes a worktree with submodules only with `--force`, clean or not: a clean one is then forced.
+ *
+ * @param string        $target_path      The path to the main repository.
+ * @param string        $worktree_path    The path to the worktree directory.
+ * @param bool          $discard          Whether uncommitted changes may be discarded.
+ * @param string[]      $output           Set to why the worktree was kept, if it was.
+ * @param callable|null $allow_submodules Asked, with no arguments, whether to force a clean worktree git refuses to
+ *                                        remove because of its submodules; null to force it without asking.
+ *
+ * @return bool Whether the worktree was removed.
+ */
+function slic_worktree_remove( $target_path, $worktree_path, $discard, &$output = [], $allow_submodules = null ) {
+	$remove = 'git -C ' . escapeshellarg( $target_path ) . ' worktree remove ' . escapeshellarg( $worktree_path );
+
+	if ( $discard ) {
+		exec( $remove . ' --force 2>&1', $output, $status );
+
+		return 0 === $status;
+	}
+
+	$is_clean = static function () use ( $worktree_path, &$output ) {
+		$output = [];
+		exec( 'git -C ' . escapeshellarg( $worktree_path ) . ' status --porcelain 2>&1', $status_output, $status );
+
+		if ( 0 !== $status ) {
+			$output = array_merge( [ 'Cannot check the worktree for uncommitted changes:' ], $status_output );
+		} elseif ( ! empty( $status_output ) ) {
+			$output = array_merge( [ 'The worktree has uncommitted changes:' ], $status_output );
+		}
+
+		return empty( $output );
+	};
+
+	if ( ! $is_clean() ) {
+		return false;
+	}
+
+	exec( $remove . ' 2>&1', $output, $status );
+
+	if ( 0 === $status ) {
+		return true;
+	}
+
+	if ( strpos( implode( "\n", $output ), 'containing submodules' ) === false
+		|| ( null !== $allow_submodules && ! $allow_submodules() )
+		|| ! $is_clean() // Asking takes time: check again.
+	) {
+		return false;
+	}
+
+	exec( $remove . ' --force 2>&1', $output, $status );
+
+	return 0 === $status;
+}
+
+/**
  * Returns the path of a target's repository, in the plugins or themes directory of the stack slic runs in.
  *
  * @param string $target The target plugin or theme name.

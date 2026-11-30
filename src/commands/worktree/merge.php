@@ -286,11 +286,8 @@ if ($is_registered) {
 // Step 4: Remove git worktree
 echo "Removing git worktree...\n";
 
-// Use git -C to avoid chdir issues (original_cwd may be inside the worktree being removed)
-$cmd = "git -C " . escapeshellarg($target_path) . " worktree remove " . escapeshellarg($worktree_full_path) . " --force 2>&1";
-exec($cmd, $wt_output, $wt_code);
-
-if ($wt_code !== 0) {
+// Changes can have been saved in the worktree since it was checked: keep it if so.
+if (!slic_worktree_remove($target_path, $worktree_full_path, false, $wt_output)) {
     echo "Error: Failed to remove git worktree; the branch was merged but not deleted.\n";
     echo "Output: " . implode("\n", $wt_output) . "\n";
     exit(1);

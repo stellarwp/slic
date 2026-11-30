@@ -1309,6 +1309,44 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down #', 'Declining should not bring the stack down.', false );
 	}
 
+	public function test_worktree_merge_keeps_a_worktree_changed_after_it_was_checked(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->commitFile( $worktreeDir, 'feature.txt', 'feature' );
+		// A change saved in the worktree after merge checked it was clean, while it merges and stops the stack.
+		$hook = $pluginDir . '/.git/hooks/post-merge';
+		file_put_contents( $hook, "#!/bin/sh\necho 'unsaved work' > " . escapeshellarg( $worktreeDir . '/wip.txt' ) . "\n" );
+		chmod( $hook, 0755 );
+
+		try {
+			$output = $this->slicExec( 'worktree merge feature-x -y; echo "exit=$?"', $this->dockerMockEnv() );
+			$wip    = @file_get_contents( $worktreeDir . '/wip.txt' );
+		} finally {
+			unlink( $hook );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=[1-9]/', $output, 'Merge should fail when it cannot remove the worktree.' );
+		$this->assertStringContainsString( 'wip.txt', $output, 'The failure should name the uncommitted change.' );
+		$this->assertSame( "unsaved work\n", $wip, 'A change saved after the check should be kept.' );
+	}
+
+	public function test_worktree_merge_removes_a_clean_worktree_with_a_submodule(): void {
+		$pluginDir   = $this->setUpGitPluginStack();
+		$worktreeDir = $pluginDir . '-feature-x';
+		$this->addSubmodule( $pluginDir );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$this->git( $worktreeDir, '-c protocol.file.allow=always submodule update -q --init' );
+		$this->commitFile( $worktreeDir, 'feature.txt', 'feature' );
+		$this->assertFileExists( $worktreeDir . '/common/README.md', 'The fixture submodule should be initialized.' );
+
+		$output = $this->slicExec( 'worktree merge feature-x -y; echo "exit=$?"', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'Worktree merged and removed successfully!', $output, 'A clean worktree with a submodule should be merged and removed.' );
+		$this->assertDirectoryDoesNotExist( $worktreeDir, 'The worktree directory should be removed.' );
+	}
+
 	private function setUpGitPluginStack(): string {
 		$pluginDir = $this->setUpPluginsDir() . '/test-plugin';
 		$this->initGitRepository( $pluginDir );
@@ -1394,6 +1432,20 @@ class WorktreeTest extends BaseTestCase {
 		shell_exec( '{ ' . $waitForPrompt . '; ' . $beforeAnswer . '; printf %s ' . escapeshellarg( $input ) . '; } | ' . $envString . $inTerminal . ' > ' . escapeshellarg( $outputFile ) . ' 2>&1' );
 
 		return (string) file_get_contents( $outputFile );
+	}
+
+	/**
+	 * Adds a submodule, a new repository with one commit, to a repository at `common` and commits it.
+	 *
+	 * @param string $dir The absolute path to the repository.
+	 */
+	private function addSubmodule( string $dir ): void {
+		$library = $this->createTempDir();
+		file_put_contents( $library . '/README.md', 'common' );
+		$this->initGitRepository( $library );
+		// Git refuses local-path submodules unless the file protocol is allowed.
+		$this->git( $dir, '-c protocol.file.allow=always submodule add -q ' . escapeshellarg( $library ) . ' common' );
+		$this->git( $dir, 'commit -q -m common' );
 	}
 
 	/**
