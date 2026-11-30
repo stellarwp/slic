@@ -107,7 +107,7 @@ if ($existing_state) {
     echo "  Branch: {$existing_state['worktree_branch']}\n";
     echo "  Status: " . (slic_stack_is_running($worktree_stack_id, $stack_id) ? 'running' : 'stopped') . "\n";
     echo "\nTo work on this worktree:\n";
-    echo "  cd $worktree_full_path\n";
+    echo "  cd " . escapeshellarg($worktree_full_path) . "\n";
     echo "  slic start\n";
     exit(0);
 }
@@ -134,7 +134,7 @@ if (file_exists($worktree_full_path)) {
         echo "  Directory: $worktree_full_path\n";
         echo "\nOptions:\n";
         if ($existing_worktree['branch'] !== null) {
-            echo "  - Use the existing branch with: slic worktree add {$existing_worktree['branch']}\n";
+            echo "  - Use the existing branch with: slic worktree add " . escapeshellarg($existing_worktree['branch']) . "\n";
         }
         echo "  - Remove the worktree with: git -C " . escapeshellarg($target_full_path) . " worktree remove " . escapeshellarg($worktree_full_path) . "\n";
         exit(1);
@@ -215,5 +215,5 @@ echo "  XDebug Port: " . slic_stacks_get($worktree_stack_id)['xdebug_port'] . "\
 echo "  Project Name: " . slic_stacks_get($worktree_stack_id)['project_name'] . "\n";
 echo "\n";
 echo "To start working:\n";
-echo "  cd $worktree_full_path\n";
+echo "  cd " . escapeshellarg($worktree_full_path) . "\n";
 echo "  slic start\n";

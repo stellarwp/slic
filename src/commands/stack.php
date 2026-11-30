@@ -212,7 +212,7 @@ function command_stack_stop( $stack_id = null ) {
 	if ( ! empty( $worktrees ) ) {
 		echo magenta( "Stack has " . count( $worktrees ) . " worktree(s). Remove them from this stack first:" . PHP_EOL );
 		foreach ( $worktrees as $wt_state ) {
-			echo colorize( "  <light_cyan>slic worktree remove " . ( $wt_state['worktree_branch'] ?? $wt_state['worktree_dir'] ) . "</light_cyan>" . PHP_EOL );
+			echo colorize( "  <light_cyan>slic worktree remove " . escapeshellarg( $wt_state['worktree_branch'] ?? $wt_state['worktree_dir'] ) . "</light_cyan>" . PHP_EOL );
 		}
 		exit( 1 );
 	}

@@ -156,7 +156,7 @@ function slic_stacks_unregister($stack_id) {
 				echo "Remove them from this stack first:\n";
 
 				foreach ($worktrees as $wt_id => $wt_state) {
-					echo "  slic worktree remove " . ($wt_state['worktree_branch'] ?? $wt_state['worktree_dir']) . "\n";
+					echo "  slic worktree remove " . escapeshellarg($wt_state['worktree_branch'] ?? $wt_state['worktree_dir']) . "\n";
 				}
 
 				return false;

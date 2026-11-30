@@ -268,7 +268,7 @@ class WorktreeTest extends BaseTestCase {
 		}
 
 		$this->assertStringContainsString(
-			'slic worktree remove feature-x',
+			"slic worktree remove 'feature-x'",
 			$output,
 			'The warning should name the command that removes each worktree.'
 		);
@@ -440,6 +440,42 @@ class WorktreeTest extends BaseTestCase {
 			'# down .*\[SLIC_WORKTREE_FULL_PATH=' . preg_quote( $pluginsDir . '/test-plugin-feature-x', '#' ) . '\]$#',
 			'Stopping a worktree stack should give Docker Compose that worktree to mount.'
 		);
+	}
+
+	public function test_worktree_commands_quote_the_branch_and_paths_in_the_commands_they_suggest(): void {
+		// A space in the path and a `;` in the branch: each suggested command must still be one to paste.
+		$pluginDir = $this->setUpPluginsDir( 'test-plugin', '/slic test plugins ' . uniqid( '', true ) ) . '/test-plugin';
+		$this->initGitRepository( $pluginDir );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$baseStack   = realpath( dirname( $pluginDir ) );
+		$worktreeDir = $baseStack . '/test-plugin-feat-x';
+		$branch      = escapeshellarg( 'feat;x' );
+
+		try {
+			$add      = $this->slicExec( "worktree add {$branch} -y", $this->dockerMockEnv() );
+			$addAgain = $this->slicExec( "worktree add {$branch} -y", $this->dockerMockEnv() );
+			chdir( $worktreeDir );
+			$mergeInside = $this->slicExec( "worktree merge {$branch} -y", $this->dockerMockEnv() );
+			chdir( $baseStack );
+			$this->commitFile( $worktreeDir, 'plugin.php', 'worktree' );
+			$this->commitFile( $pluginDir, 'plugin.php', 'base' );
+			$mergeConflict = $this->slicExec( "worktree merge {$branch} -y", $this->dockerMockEnv() );
+			$this->git( $pluginDir, 'merge --abort' );
+			$stopBase     = $this->slicExec( 'stack stop ' . escapeshellarg( $baseStack ), $this->dockerMockEnv() );
+			$stopWorktree = $this->slicExec( 'stack stop ' . escapeshellarg( $baseStack . '@test-plugin-feat-x' ) . ' -y', $this->dockerMockEnv() );
+		} finally {
+			chdir( $baseStack );
+			$this->slicExec( "worktree remove {$branch} -y", $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'cd ' . escapeshellarg( $worktreeDir ) . "\n", $add, 'Adding a worktree should quote the path to change to.' );
+		$this->assertStringContainsString( 'cd ' . escapeshellarg( $worktreeDir ) . "\n", $addAgain, 'Adding an existing worktree should quote the path to change to.' );
+		$this->assertStringContainsString( "slic worktree remove {$branch}", $stopBase, 'Stopping the base stack should quote the branch to remove.' );
+		$this->assertStringContainsString( "slic worktree remove {$branch}", $stopWorktree, 'Stopping the worktree stack should quote the branch to remove.' );
+		$this->assertStringContainsString( 'git worktree remove ' . escapeshellarg( $worktreeDir ), $stopWorktree, 'Stopping the worktree stack should quote the worktree path.' );
+		$this->assertStringContainsString( 'cd ' . escapeshellarg( $baseStack ) . " && slic worktree merge {$branch}", $mergeInside, 'Merging from inside the worktree should quote the base stack and the branch.' );
+		$this->assertStringContainsString( 'cd ' . escapeshellarg( realpath( $pluginDir ) ) . "\n", $mergeConflict, 'A conflicting merge should quote the repository to resolve it in.' );
+		$this->assertStringContainsString( 'cd ' . escapeshellarg( $baseStack ) . " && slic worktree merge {$branch}", $mergeConflict, 'A conflicting merge should quote the base stack and the branch.' );
 	}
 
 	public function test_worktree_list_shows_the_xdebug_ports_set_with_xdebug_port(): void {

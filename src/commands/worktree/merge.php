@@ -73,7 +73,7 @@ if ($resolved_worktree_path && $resolved_cwd) {
         echo "       The worktree directory will be removed by git during the merge process.\n";
         echo "\n";
         echo "Please change to the base stack directory and run:\n";
-        echo "  cd $base_stack_id && slic worktree merge $branch\n";
+        echo "  cd " . escapeshellarg($base_stack_id) . " && slic worktree merge " . escapeshellarg($branch) . "\n";
         exit(1);
     }
 }
@@ -143,7 +143,7 @@ if (!$git_worktree_exists) {
     echo "\nWorktree stack cleaned up successfully.\n";
     echo "Note: The worktree branch '$branch' was not deleted (worktree not found).\n";
     echo "You may want to delete it manually if no longer needed:\n";
-    echo "  cd $target_path && git branch -d " . escapeshellarg($branch) . "\n";
+    echo "  cd " . escapeshellarg($target_path) . " && git branch -d " . escapeshellarg($branch) . "\n";
     exit(0);
 }
 
@@ -162,7 +162,7 @@ if ($base_branch === '' || $base_branch === 'HEAD') {
     echo "Merge it with git instead, then remove the worktree:\n";
     echo "  git -C " . escapeshellarg($target_path) . " checkout <base-branch>\n";
     echo "  git -C " . escapeshellarg($target_path) . " merge " . escapeshellarg($branch) . "\n";
-    echo "  slic worktree remove $branch\n";
+    echo "  slic worktree remove " . escapeshellarg($branch) . "\n";
     exit(1);
 }
 
@@ -237,12 +237,12 @@ if ($merge_code !== 0) {
 
     echo "\nThe merge encountered conflicts or errors.\n";
     echo "Please resolve the merge issue manually:\n";
-    echo "  cd $target_path\n";
+    echo "  cd " . escapeshellarg($target_path) . "\n";
     echo "  # Resolve conflicts\n";
     echo "  git add .\n";
     echo "  git commit\n";
     echo "\nAfter resolving, you can complete the merge with:\n";
-    echo "  cd $base_stack_id && slic worktree merge $branch\n";
+    echo "  cd " . escapeshellarg($base_stack_id) . " && slic worktree merge " . escapeshellarg($branch) . "\n";
     echo "\nTo abort the merge instead:\n";
     echo "  git -C " . escapeshellarg($target_path) . " merge --abort\n";
     exit(1);
@@ -285,7 +285,7 @@ if ($branch_code !== 0) {
     echo "Warning: Failed to delete branch '$branch'.\n";
     echo "Output: " . implode("\n", $branch_output) . "\n";
     echo "You may need to delete it manually:\n";
-    echo "  cd $target_path && git branch -D " . escapeshellarg($branch) . "\n";
+    echo "  cd " . escapeshellarg($target_path) . " && git branch -D " . escapeshellarg($branch) . "\n";
 } else {
     echo "Branch deleted successfully.\n";
 }
