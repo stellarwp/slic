@@ -30,6 +30,7 @@ use function StellarWP\Slic\maybe_prompt_for_repo_update;
 use function StellarWP\Slic\maybe_prompt_for_stack_update;
 use function StellarWP\Slic\root;
 use function StellarWP\Slic\setup_slic_env;
+use function StellarWP\Slic\slic_is_teardown_command;
 
 $cli_name = 'slic';
 require_once __DIR__ . '/version.php';
@@ -187,8 +188,7 @@ if (
 define( 'SLIC_ROOT_DIR', __DIR__ );
 
 // Stopping must work when the stack slic starts in, such as the only one registered, has lost its directories.
-$is_teardown = ( $argv[1] ?? '' ) === 'stop' || array_slice( $argv, 1, 2 ) === [ 'stack', 'stop' ];
-setup_slic_env( SLIC_ROOT_DIR, false, null, $is_teardown );
+setup_slic_env( SLIC_ROOT_DIR, false, null, slic_is_teardown_command( $argv ) );
 
 // Start the cache.
 global $slic_cache;

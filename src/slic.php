@@ -273,6 +273,17 @@ function get_target_relative_path( $target ) {
 }
 
 /**
+ * Returns whether a command line tears a stack down: `stop`, `down` or `stack stop`.
+ *
+ * @param array<string> $argv The command line, the script name first.
+ *
+ * @return bool Whether the command tears a stack down.
+ */
+function slic_is_teardown_command( array $argv ) {
+	return in_array( $argv[1] ?? '', [ 'stop', 'down' ], true ) || array_slice( $argv, 1, 2 ) === [ 'stack', 'stop' ];
+}
+
+/**
  * Sets up the environment from the cli tool.
  *
  * @param string      $root_dir The cli tool root directory.
@@ -495,8 +506,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 					unset( $_ENV['SLIC_WORKTREE_CONTAINER_PATH'] );
 
 					global $argv;
-					$command = array_slice( $argv, 1, 2 );
-					if ( ( $command[0] ?? '' ) !== 'stop' && $command !== [ 'stack', 'stop' ] ) {
+					if ( ! slic_is_teardown_command( $argv ) ) {
 						echo magenta( "Could not determine the container path for worktree target '{$target}': it is in neither the plugins nor the themes directory." . PHP_EOL );
 						echo "To stop and unregister the worktree stack, run: slic stack stop " . escapeshellarg( $stack_id ) . PHP_EOL;
 						exit( 1 );

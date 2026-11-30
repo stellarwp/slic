@@ -473,6 +473,25 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
 	}
 
+	public function test_down_stops_a_worktree_whose_target_is_gone(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		rename( $pluginDir, $pluginDir . '-moved' );
+
+		chdir( $pluginDir . '-feature-x' );
+		try {
+			$down = $this->slicExec( 'down; echo "exit=$?"', $this->dockerMockLogEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			rename( $pluginDir . '-moved', $pluginDir );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertMatchesRegularExpression( '/exit=0/', $down, '`slic down`, like `slic stop`, should stop a worktree stack that cannot mount its worktree.' );
+		$this->assertDockerCalled( '# down #', '`slic down` should bring the worktree stack down.' );
+		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
+	}
+
 	public function test_a_detached_worktree_is_not_offered_for_registration(): void {
 		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
 			$this->markTestSkipped( 'script is not installed.' );
