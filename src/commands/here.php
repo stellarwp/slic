@@ -25,7 +25,7 @@ if ( $is_help ) {
 		Sets the current directory to be used within the {$cli_name} stack for selecting targets.
 
 		<light_cyan>{$cli_name} here reset</light_cyan>
-		Unsets the directory that {$cli_name} uses to select targets.
+		Stops the current stack and unregisters it, with its directory, target and settings.
 	HELP;
 
 	echo colorize( $help );
@@ -47,7 +47,22 @@ if ( empty( $reset ) ) {
 		exit( 1 );
 	}
 } else {
-	// A fresh install has no default plugins directory until something creates it.
+	// Each directory has its own stack: reset the selected one as `slic stack stop` does, which drops its target and settings.
+	$stack_id = slic_current_stack();
+	if ( null !== $stack_id ) {
+		if ( ! empty( slic_stacks_get_worktrees( $stack_id ) ) ) {
+			echo magenta( "Stack {$stack_id} has worktree stacks; remove them with 'slic worktree remove <branch>' first." . PHP_EOL );
+			exit( 1 );
+		}
+
+		exit( command_stop( $stack_id ) );
+	}
+
+	if ( slic_stacks_count() > 1 ) {
+		slic_current_stack_or_fail();
+	}
+
+	// With no stack, point slic at its default directories; a fresh install has no default plugins directory until something creates it.
 	$here_dir = ensure_dir( $plugins_dir );
 }
 

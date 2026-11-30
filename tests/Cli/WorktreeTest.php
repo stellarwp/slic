@@ -228,6 +228,22 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_here_reset_refuses_a_base_stack_with_worktrees_before_stopping_it(): void {
+		$baseStack = realpath( dirname( $this->setUpGitPluginStack() ) );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+
+		try {
+			$output = $this->slicExec( 'here reset', $this->dockerMockLogEnv() );
+			$using  = $this->slicExec( 'using', $this->dockerMockEnv() );
+		} finally {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString( 'slic worktree remove', $output, 'here reset should say how to remove the worktrees.' );
+		$this->assertDockerCalled( '/ down /', 'here reset should not stop a stack it refuses to reset.', false );
+		$this->assertStringContainsString( 'Using test-plugin', $using, 'here reset should keep the target of a stack it refuses to reset.' );
+	}
+
 	/**
 	 * Sets up a stack whose `test-plugin` target is a git repository with one commit, and selects it.
 	 *

@@ -31,23 +31,32 @@ class HereTest extends BaseTestCase {
 		);
 	}
 
-	public function test_here_reset_unsets_directory(): void {
-		$pluginsDir = $this->setUpPluginsDir();
+	public function test_here_reset_stops_the_current_stack_and_clears_its_target(): void {
+		$stack = realpath( $this->setUpPluginsDir() );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
 
-		$resetOutput = $this->slicExec( 'here reset' );
+		$output = $this->slicExec( 'here reset', $this->dockerMockLogEnv() );
 
-		// The reset output should reference the default _plugins directory as the new stack ID.
-		$this->assertStringContainsString(
-			'_plugins',
-			$resetOutput,
-			'The here reset output should reference the default _plugins directory.'
+		$this->assertStringNotContainsString(
+			'Using test-plugin',
+			$this->slicExec( 'using', $this->dockerMockEnv() ),
+			'here reset should clear the stack target.' . PHP_EOL . $output
 		);
+		$list = $this->slicExec( 'stack list' );
+		$this->assertStringNotContainsString( $stack, $list, 'here reset should unregister the stack.' . PHP_EOL . $list );
+		$this->assertStringNotContainsString( '/_plugins', $list, 'here reset should not register a stack for the default plugins directory.' );
+		$this->assertDockerCalled( '/ down /', 'here reset should stop the stack.' );
+	}
 
-		$this->assertStringContainsString(
-			'Stack',
-			$resetOutput,
-			'The here reset output should confirm a stack operation.'
-		);
+	public function test_here_reset_keeps_a_stack_that_failed_to_stop(): void {
+		$stack = realpath( $this->setUpPluginsDir() );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$output = $this->slicExec( 'here reset', [ 'SLIC_DOCKER_MOCK_FAIL' => ' down ' ] + $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'failed to stop', $output, 'here reset should report the failure.' );
+		$this->assertStringContainsString( 'Using test-plugin', $this->slicExec( 'using', $this->dockerMockEnv() ), 'A stack that failed to stop should keep its target.' );
+		$this->assertStringContainsString( $stack, $this->slicExec( 'stack list' ), 'A stack that failed to stop should stay registered.' );
 	}
 
 	public function test_here_from_subdirectory(): void {
