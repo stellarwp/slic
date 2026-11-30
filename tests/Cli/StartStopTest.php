@@ -56,14 +56,29 @@ class StartStopTest extends BaseTestCase {
 		);
 	}
 
-	public function test_stop_outside_every_stack_stops_what_start_started_there(): void {
-		// Two stacks and a directory in neither: no stack resolves, so start runs the unnamed Compose project.
+	public function test_start_and_stop_refuse_when_several_stacks_exist_and_none_is_selected(): void {
+		// Two stacks and a directory in neither: the unnamed Compose project may be slic 2.x's, which the upgrade leaves alone.
 		$this->setUpPluginsDir( 'first-plugin' );
 		$this->setUpPluginsDir( 'second-plugin' );
 		chdir( $this->createTempDir() );
 
+		$start = $this->slicExec( 'start redis', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'Multiple stacks exist', $start, 'start should ask which stack to start.' );
+		$this->assertDockerCalled( '/ up /', 'start should not start the unnamed project.', false );
+
+		$stop = $this->slicExec( 'stop', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'Multiple stacks exist', $stop, 'stop should ask which stack to stop.' );
+		$this->assertDockerCalled( '/ down /', 'stop should not tear down the unnamed project.', false );
+	}
+
+	public function test_stop_with_no_stack_registered_stops_the_unnamed_project_start_uses(): void {
+		chdir( $this->createTempDir() );
+		$this->assertStringContainsString( 'No stacks registered', $this->slicExec( 'stack list' ), 'This test needs no stack registered.' );
+
 		$this->slicExec( 'start redis', $this->dockerMockLogEnv() );
-		$this->assertDockerCalled( '/^(?!.*-p slic_).* up .*redis/', 'start should run the unnamed project when no stack resolves.' );
+		$this->assertDockerCalled( '/^(?!.*-p slic_).* up .*redis/', 'start should run the unnamed project on a fresh install.' );
 
 		$output = $this->slicExec( 'stop', $this->dockerMockLogEnv() );
 
@@ -102,12 +117,8 @@ class StartStopTest extends BaseTestCase {
 
 		$output = $this->slicExec( 'stop', $this->dockerMockLogEnv() );
 
-		$this->assertDockerCalled( '/^(?!.*-p slic_).* down /', 'A sibling of a stack should not select it: stop runs on the unnamed project.' );
-		$this->assertDockerCalled(
-			'/-p slic_' . substr( md5( $base ), 0, 8 ) . ' .*down/',
-			'The sibling should not stop the base stack.',
-			false
-		);
+		$this->assertStringContainsString( 'Multiple stacks exist', $output, 'A sibling of a stack should not select it.' );
+		$this->assertDockerCalled( '/ down /', 'The sibling should stop no stack.', false );
 	}
 
 	public function test_down_is_alias_for_stop(): void {

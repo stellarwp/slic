@@ -22,8 +22,13 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 		setup_slic_env( root(), true, $stack_id );
 	}
 
-	// With no stack, `start` runs the unnamed Compose project, as 2.x did: stop tears that one down, and has nothing to unregister.
 	if ( null === $stack_id ) {
+		// With several stacks, the unnamed Compose project can be slic 2.x's, which the upgrade leaves alone: refuse it.
+		if ( slic_stacks_count() > 1 ) {
+			slic_current_stack_or_fail( 'Run slic stop in the stack\'s directory, or name it with --stack.' );
+		}
+
+		// With no stack registered, `start` runs the unnamed project, as 2.x did: stop tears that one down, and has nothing to unregister.
 		$unregister = false;
 	}
 
