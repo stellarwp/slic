@@ -27,6 +27,19 @@ class ResetTest extends BaseTestCase {
 		);
 	}
 
+	public function test_reset_clears_the_target_the_stack_list_shows(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'reset', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString(
+			'Target: none',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'The stack list and worktree commands should not keep the target reset cleared.'
+		);
+	}
+
 	public function test_reset_restores_default_php_version(): void {
 		$this->setUpPluginsDir();
 

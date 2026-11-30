@@ -61,6 +61,13 @@ if ( null !== $stack_id ) {
 			light_cyan( 'done' )
 			: magenta( 'fail, remove it manually' );
 		echo PHP_EOL;
+
+		// The worktree commands and `stack list` read the target from the registry.
+		echo "Clearing the target of stack {$stack_id} ... ";
+		echo slic_stacks_update( $stack_id, [ 'target' => null ] ) ?
+			light_cyan( 'done' )
+			: magenta( 'fail, run `slic here` in ' . $stack_id );
+		echo PHP_EOL;
 	}
 }
 
