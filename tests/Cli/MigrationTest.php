@@ -175,6 +175,9 @@ class MigrationTest extends BaseTestCase {
 			'docker command with its own options'                             => [ [ 'SLIC_DOCKER_BIN' => 'docker --context orbstack' ], [] ],
 			'Compose v1'                                                      => [ [ 'SLIC_DOCKER_COMPOSE_BIN' => 'docker-compose' ], [] ],
 			'endpoint set by the target'                                      => [ [ 'DOCKER_CONTEXT' => 'root-endpoint' ], [ 'DOCKER_CONTEXT' => 'plugin-endpoint', 'DOCKER_CONFIG' => '/plugin/docker-config' ] ],
+			// Either TLS variable moves Docker's default endpoint to tcp://localhost:2376.
+			'TLS verification set by the target'                              => [ [], [ 'DOCKER_TLS_VERIFY' => '1', 'DOCKER_CERT_PATH' => '/certs' ] ],
+			'TLS set by the target'                                           => [ [], [ 'DOCKER_TLS' => '1' ] ],
 		];
 	}
 

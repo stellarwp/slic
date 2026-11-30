@@ -1009,7 +1009,7 @@ function slic_stacks_migrate_legacy() {
 	}
 	// Rewriting a custom Docker endpoint into another command misreads one setting or another: show the settings instead.
 	$docker_settings = [];
-	foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG' ] as $key ) {
+	foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] as $key ) {
 		$value = (string) getenv( $key );
 		if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
 			$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
