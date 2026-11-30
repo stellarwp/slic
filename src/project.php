@@ -70,6 +70,20 @@ function get_target_content_type( $target = null ) {
 }
 
 /**
+ * Returns whether a target can be resolved without exiting: resolving one that is missing, or that is both a plugin and
+ * a theme, exits.
+ *
+ * @param string $target The target, with or without a subdirectory.
+ *
+ * @return bool Whether the target is `site`, or is either a plugin or a theme.
+ */
+function slic_target_is_resolvable( $target ) {
+	$base_target = explode( '/', $target )[0];
+
+	return 'site' === $target || ( is_dir( slic_plugins_dir( $base_target ) ) xor is_dir( slic_themes_dir( $base_target ) ) );
+}
+
+/**
  * Returns the local filesystem path for a target.
  *
  * @param string|null $target   The target to resolve. Defaults to the current slic target.

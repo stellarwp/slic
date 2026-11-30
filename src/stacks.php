@@ -1005,9 +1005,7 @@ function slic_stacks_migrate_legacy() {
 	}
 	slic_restore_target_mounts( $legacy_env, $configured_mounts );
 	$target = getenv( 'SLIC_CURRENT_PROJECT' );
-	// Resolving a target that is missing or both a plugin and a theme exits: resolve only one that is neither.
-	$base_target  = explode( '/', (string) $target )[0];
-	$target_found = ! $target || 'site' === $target || ( is_dir( slic_plugins_dir( $base_target ) ) xor is_dir( slic_themes_dir( $base_target ) ) );
+	$target_found = ! $target || slic_target_is_resolvable( $target );
 	if ( $target_found && slic_here_is_site() && $target ) {
 		slic_site_target_environment( $target );
 	}

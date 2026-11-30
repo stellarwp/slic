@@ -99,6 +99,27 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_stack_info_and_list_show_another_stacks_target_xdebug_port(): void {
+		// Stack B uses a plugin whose own .env.slic.local sets the XDebug port.
+		$stackB = realpath( $this->setUpPluginsDir( 'test-plugin' ) );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		file_put_contents( $stackB . '/test-plugin/.env.slic.local', "XDP=51234\n" );
+
+		// Ask from stack A.
+		$this->setUpPluginsDir( 'other-plugin' );
+
+		$this->assertStringContainsString(
+			'XDebug Port: 51234',
+			$this->slicExec( 'stack info ' . escapeshellarg( $stackB ), $this->dockerMockEnv() ),
+			'stack info B from A should show the port B\'s target sets.'
+		);
+		$this->assertStringContainsString(
+			'XDebug: 51234',
+			$this->slicExec( 'stack list', $this->dockerMockEnv() ),
+			'stack list from A should show the port B\'s target sets.'
+		);
+	}
+
 	public function test_stack_stop_removes_stack(): void {
 		// Create the stack manually to avoid tearDown trying to stop it again.
 		$pluginsDir = Directory::createTemp()

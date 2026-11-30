@@ -111,9 +111,46 @@ switch ( $subcommand ) {
  * @return array{XDP?: string, XDK?: string} The stack's XDebug port and key.
  */
 function slic_stack_xdebug_settings( $stack_id, $current_stack ) {
-	// shortcut: another stack's target `.env.slic.local` XDP is not read, as finding that target needs the stack's own
-	// environment loaded; read it if per-target ports in `stack list` and `stack info <stack>` turn out to matter.
-	return xdebug_get_env_vars( $stack_id, $stack_id === $current_stack ? null : '' );
+	// The current stack's target was loaded with its settings; another stack's target must be found in its own.
+	return xdebug_get_env_vars( $stack_id, $stack_id === $current_stack ? null : slic_stack_target_path( $stack_id ) );
+}
+
+/**
+ * Returns the directory of a stack's target, found with that stack's settings rather than those slic runs with.
+ *
+ * @param string $stack_id The stack.
+ *
+ * @return string The target directory, or an empty string if the stack has no target or it cannot be found.
+ */
+function slic_stack_target_path( $stack_id ) {
+	$state_file = slic_stacks_get_state_file( $stack_id );
+	$stack_env  = is_file( $state_file ) ? read_env_file( $state_file ) : [];
+	$target     = $stack_env['SLIC_CURRENT_PROJECT'] ?? '';
+
+	if ( '' === $target ) {
+		return '';
+	}
+
+	if ( ! empty( $stack_env['SLIC_CURRENT_PROJECT_SUBDIR'] ) ) {
+		$target .= '/' . $stack_env['SLIC_CURRENT_PROJECT_SUBDIR'];
+	}
+
+	// The plugins, themes and site directories the target is in are the stack's: apply its settings, then put slic's back.
+	$saved_env = getenv();
+	foreach ( $stack_env as $key => $value ) {
+		putenv( "{$key}={$value}" );
+	}
+
+	$target_path = slic_target_is_resolvable( $target ) ? (string) get_project_local_path( $target, $stack_id ) : '';
+
+	foreach ( array_diff_key( getenv(), $saved_env ) as $key => $value ) {
+		putenv( $key );
+	}
+	foreach ( $saved_env as $key => $value ) {
+		putenv( "{$key}={$value}" );
+	}
+
+	return $target_path;
 }
 
 /**
