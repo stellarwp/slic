@@ -121,9 +121,8 @@ if (file_exists($worktree_full_path)) {
     if ($existing_worktree === false) {
         // Directory exists but is NOT a git worktree
         echo "Error: Directory already exists but is not a git worktree: $worktree_full_path\n";
-        echo "Please remove it manually or choose a different branch name.\n";
-        echo "\nTo remove the directory:\n";
-        echo "  rm -rf " . escapeshellarg($worktree_full_path) . "\n";
+        // The directory can be another plugin or theme, such as `event-tickets-plus` for target `event-tickets` and branch `plus`.
+        echo "Please choose a different branch name.\n";
         exit(1);
     }
 

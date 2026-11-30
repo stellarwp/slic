@@ -442,6 +442,17 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_add_does_not_suggest_deleting_a_directory_in_the_way(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		// Another plugin whose name is the target's followed by the branch.
+		mkdir( $pluginDir . '-plus' );
+
+		$output = $this->slicExec( 'worktree add plus -y', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'choose a different branch name', $output, 'The error should say how to avoid the directory.' );
+		$this->assertStringNotContainsString( 'rm -rf', $output, 'The directory may be another plugin: slic should not suggest deleting it.' );
+	}
+
 	public function test_a_worktree_stack_runs_on_the_php_version_its_checkout_selects(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		$this->commitFile( $pluginDir, 'slic.json', '{"phpVersion": "8.1"}' );
