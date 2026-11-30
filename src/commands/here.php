@@ -210,17 +210,16 @@ if ( null !== $existing_stack ) {
 		'status'       => 'created',
 	];
 
+	// Write the state file before registering, so the registry never points at a missing state file.
+	$stack_run_file = slic_stacks_get_state_file( $stack_id );
+	write_env_file( $stack_run_file, $env_values, true );
+
 	// Register the stack
 	if ( ! slic_stacks_register( $stack_id, $stack_state ) ) {
+		unlink( $stack_run_file );
 		echo magenta( "Failed to register stack." );
 		exit( 1 );
 	}
-
-	// Get the stack-specific state file
-	$stack_run_file = slic_stacks_get_state_file( $stack_id );
-
-	// Write the state file
-	write_env_file( $stack_run_file, $env_values, true );
 
 	// Reload environment
 	setup_slic_env( root(), true, $stack_id );

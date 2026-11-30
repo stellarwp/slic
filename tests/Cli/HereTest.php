@@ -18,6 +18,34 @@ class HereTest extends BaseTestCase {
 		);
 	}
 
+	public function test_here_writes_the_stack_state_before_registering_it(): void {
+		$pluginsDir              = realpath( Directory::createTemp()->createPlugin( 'test-plugin' )->getAbsolutePath() );
+		$this->createdStackIds[] = $pluginsDir;
+		chdir( $pluginsDir );
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( $pluginsDir ), 0, 8 );
+		$registry  = self::slicRoot() . '/.env.slic.stacks';
+		// Holding the registry lock stops `here` where it registers the stack, as another slic would.
+		$lock = fopen( $registry . '.lock', 'c' );
+		flock( $lock, LOCK_EX );
+
+		try {
+			$this->slicExec( 'here >/dev/null 2>&1 &' );
+			for ( $i = 0; $i < 30 && ! is_file( $stateFile ); $i++ ) {
+				usleep( 100000 );
+			}
+			$stateWritten = is_file( $stateFile );
+		} finally {
+			flock( $lock, LOCK_UN );
+			fclose( $lock );
+		}
+		// Let `here` finish registering before tearDown stops the stack.
+		for ( $i = 0; $i < 50 && ! str_contains( (string) @file_get_contents( $registry ), $pluginsDir ); $i++ ) {
+			usleep( 100000 );
+		}
+
+		$this->assertTrue( $stateWritten, 'Another slic must not find the stack registered without its state.' );
+	}
+
 	public function test_here_output_confirms_directory(): void {
 		$pluginsDir = $this->setUpPluginsDir();
 
