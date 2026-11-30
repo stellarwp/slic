@@ -96,4 +96,22 @@ class ResetTest extends BaseTestCase {
 			'The xdebug port should no longer be 9009 after reset and re-initialization.'
 		);
 	}
+
+	public function test_compose_commands_refuse_when_several_stacks_exist_and_none_is_selected(): void {
+		// Two stacks and a directory in neither: the unnamed Compose project may be slic 2.x's, which the upgrade leaves alone.
+		$this->setUpPluginsDir( 'first-plugin' );
+		$this->setUpPluginsDir( 'second-plugin' );
+		chdir( $this->createTempDir() );
+
+		$reset = $this->slicExec( 'reset', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'Multiple stacks exist', $reset, 'reset should ask which stack to reset.' );
+		$this->assertStringNotContainsString( 'Removing', $reset, 'reset should remove nothing before refusing.' );
+		$this->assertDockerCalled( '/ down /', 'reset should not tear down the unnamed project.', false );
+
+		$logs = $this->slicExec( 'logs', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'Multiple stacks exist', $logs, 'logs should ask which stack to read.' );
+		$this->assertDockerCalled( '/compose|up|logs/', 'logs should not run Compose on the unnamed project.', false );
+	}
 }

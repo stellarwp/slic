@@ -346,6 +346,11 @@ function get_stack_project_name( $stack_id = null ) {
 	}
 
 	if ( null === $stack_id ) {
+		// With several stacks, the unnamed Compose project can be slic 2.x's, which the upgrade leaves alone: refuse it.
+		if ( slic_stacks_count() > 1 ) {
+			slic_current_stack_or_fail();
+		}
+
 		return null;
 	}
 

@@ -24,11 +24,6 @@ if ( $is_help ) {
 	return;
 }
 
-// With several stacks and none selected, the unnamed Compose project can be slic 2.x's, which the upgrade leaves alone.
-if ( null === slic_current_stack() && slic_stacks_count() > 1 ) {
-	slic_current_stack_or_fail( "Run {$cli_name} {$subcommand} in the stack's directory, or name it with --stack." );
-}
-
 $service = args( [ 'service' ], $args( '...' ), 0 )( 'service' );
 
 if ( ! $service ) {
