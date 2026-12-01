@@ -67,7 +67,9 @@ if ( $target === false && tui_is_tty() ) {
 }
 
 // A fresh install has no stack: set one up for the plugins directory slic is configured with, as slic 2.x needed no `here`.
-if ( 0 === slic_stacks_count() ) {
+// Not when slic loaded one: it was stopped while this command ran, and slic_loaded_stack() says so below.
+global $SLIC_LOADED_STACK;
+if ( empty( $SLIC_LOADED_STACK ) && 0 === slic_stacks_count() ) {
 	$stack_id = slic_create_first_stack( $cli_name );
 }
 

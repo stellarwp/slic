@@ -85,12 +85,35 @@ class TuiTest extends BaseTestCase {
 		$this->assertStringContainsString( $expected, $this->slicExec( 'using' ) );
 	}
 
+	public function test_use_menu_does_not_recreate_its_stack_stopped_while_the_menu_is_open(): void {
+		if ( '' === trim( (string) shell_exec( 'command -v script' ) ) ) {
+			$this->markTestSkipped( 'script is not installed.' );
+		}
+		$this->slicExec( 'stack stop all -y' );
+		$this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin' );
+		$env = '';
+		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0' ] + $this->dockerMockEnv() as $key => $value ) {
+			$env .= $key . '=' . escapeshellarg( $value ) . ' ';
+		}
+		$stopElsewhere = $env . 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' stack stop all -y >/dev/null 2>&1 </dev/null';
+
+		$output = $this->slicUseInTerminal( "\r", $stopElsewhere );
+
+		$this->assertStringContainsString( 'stopped while this command ran', $output );
+		$this->assertStringNotContainsString( 'Created the stack', $output );
+		$this->assertStringContainsString( 'No stacks registered', $this->slicExec( 'stack list' ), 'The stopped stack should not be registered again.' );
+	}
+
 	/**
 	 * Runs `slic use` without a target in a pseudo-terminal, where it shows its menu, and types keys once the menu is up.
 	 *
-	 * @param string $keys The bytes to type.
+	 * @param string $keys         The bytes to type.
+	 * @param string $beforeTyping A shell command to run once the menu is up, before typing.
+	 *
+	 * @return string What the terminal showed.
 	 */
-	private function slicUseInTerminal( string $keys ): void {
+	private function slicUseInTerminal( string $keys, string $beforeTyping = ':' ): string {
 		$slic = 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' use';
 		// util-linux script (Linux) takes the command with -c; BSD script (macOS) takes it as trailing arguments.
 		$inTerminal = str_contains( (string) shell_exec( 'script --version 2>&1' ), 'util-linux' )
@@ -105,6 +128,8 @@ class TuiTest extends BaseTestCase {
 		// Type once the menu shows its search line, for at most 10 seconds: script drops what arrives before the terminal is set up.
 		$outputFile    = $this->createTempDir() . '/terminal-output';
 		$waitForPrompt = 'i=0; while ! grep -q "Search:" ' . escapeshellarg( $outputFile ) . ' 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done';
-		shell_exec( '{ ' . $waitForPrompt . '; printf %s ' . escapeshellarg( $keys ) . '; } | ' . $envString . $inTerminal . ' > ' . escapeshellarg( $outputFile ) . ' 2>&1' );
+		shell_exec( '{ ' . $waitForPrompt . '; ' . $beforeTyping . '; printf %s ' . escapeshellarg( $keys ) . '; } | ' . $envString . $inTerminal . ' > ' . escapeshellarg( $outputFile ) . ' 2>&1' );
+
+		return (string) file_get_contents( $outputFile );
 	}
 }
