@@ -33,7 +33,12 @@ if ( $is_help ) {
 }
 
 $sub_args    = args( [ 'reset' ], $args( '...' ), 0 );
-$reset       = $sub_args( 'reset', false );
+$reset       = 'reset' === $sub_args( 'reset', false );
+
+if ( ! $reset && null !== $sub_args( 'reset' ) ) {
+	echo magenta( "Unknown argument '{$sub_args( 'reset' )}'; usage: {$cli_name} {$subcommand} [reset]" . PHP_EOL );
+	exit( 1 );
+}
 
 $wp_dir         = SLIC_ROOT_DIR . '/_wordpress';
 $plugins_dir    = SLIC_ROOT_DIR . '/_plugins';

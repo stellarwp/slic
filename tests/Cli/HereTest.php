@@ -76,6 +76,16 @@ class HereTest extends BaseTestCase {
 		$this->assertDockerCalled( '/ down /', 'here reset should stop the stack.' );
 	}
 
+	public function test_here_rejects_an_argument_other_than_reset(): void {
+		$stack = realpath( $this->setUpPluginsDir() );
+
+		$output = $this->slicExec( 'here . ; echo "exit:$?"', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit:1', $output, 'here should reject an unknown argument.' );
+		$this->assertStringContainsString( $stack, $this->slicExec( 'stack list' ), 'here with an unknown argument should keep the stack registered.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '/ down /', 'here with an unknown argument should not stop the stack.', false );
+	}
+
 	public function test_here_reset_keeps_a_stack_that_failed_to_stop(): void {
 		$stack = realpath( $this->setUpPluginsDir() );
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
