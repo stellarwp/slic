@@ -118,7 +118,7 @@ function docker_compose_subcommand( array $arguments ) {
  * Exits when the stack's containers were created on another endpoint than the current one, unless the command only reads
  * or brings the stack down.
  *
- * @param string|null   $stack_id  The stack the command runs for. If null, the current stack.
+ * @param string|null   $stack_id  The stack the command runs for. If null, the stack whose settings slic loaded.
  * @param array<string> $arguments The Compose arguments: global options, then the subcommand.
  */
 function docker_compose_check_endpoint( $stack_id, array $arguments ) {
@@ -127,7 +127,7 @@ function docker_compose_check_endpoint( $stack_id, array $arguments ) {
 		return;
 	}
 
-	$stack_id = $stack_id ?: slic_current_stack();
+	$stack_id = $stack_id ?: slic_loaded_stack();
 	if ( $stack_id ) {
 		// A subcommand slic cannot read may create containers: recording where they are is what lets them be brought down.
 		slic_stacks_record_docker_endpoint( $stack_id, null === $subcommand || in_array( $subcommand, [ 'up', 'run', 'create', 'scale', 'watch' ], true ) );

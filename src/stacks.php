@@ -653,7 +653,7 @@ function slic_stacks_read_ports_from_docker($stack_id) {
 	$project_name = slic_stacks_get_project_name($stack_id);
 
 	// Check if containers are actually running
-	$check_command = docker_bin() . " ps -q -f label=com.docker.compose.project='$project_name' 2>/dev/null";
+	$check_command = docker_command() . " ps -q -f label=com.docker.compose.project='$project_name' 2>/dev/null";
 	$check_command_output = shell_exec( $check_command );
 	$container_ids = $check_command_output ? trim( $check_command_output ) : '';
 
@@ -675,7 +675,7 @@ function slic_stacks_read_ports_from_docker($stack_id) {
 		list($port_key, $container_port) = $info;
 
 		// Get the container ID for this service
-		$get_id_command = docker_bin() . " ps -q -f label=com.docker.compose.project='$project_name' " .
+		$get_id_command = docker_command() . " ps -q -f label=com.docker.compose.project='$project_name' " .
 		                  "-f label=com.docker.compose.service=$service_name 2>/dev/null";
 		$service_id = trim((string) shell_exec($get_id_command));
 
@@ -684,7 +684,7 @@ function slic_stacks_read_ports_from_docker($stack_id) {
 		}
 
 		// Docker prints one mapping per host address, e.g. `0.0.0.0:32768`, `127.0.0.1:32768` or `[::]:32768`.
-		$port_command = docker_bin() . " port $service_id $container_port 2>/dev/null";
+		$port_command = docker_command() . " port $service_id $container_port 2>/dev/null";
 		$mappings = explode("\n", trim((string) shell_exec($port_command)));
 		$host_port = substr((string) strrchr($mappings[0], ':'), 1);
 
@@ -722,7 +722,7 @@ function slic_stacks_is_running($stack_id) {
 	}
 
 	// Check if containers are actually running
-    $check_command = "{$timeout_prefix}" . docker_bin() . " ps -q -f label=com.docker.compose.project='$project_name' 2>/dev/null";
+    $check_command = "{$timeout_prefix}" . docker_command() . " ps -q -f label=com.docker.compose.project='$project_name' 2>/dev/null";
     $check_command_output = shell_exec($check_command);
 	$container_ids = $check_command_output ? trim($check_command_output) : null;
 
@@ -964,9 +964,10 @@ function slic_stacks_detect_worktree($path) {
 		// Check if directory name matches pattern: {target}-{branch-slug}
 		// A sibling such as a submodule or another repository's worktree can share the prefix: ask the target's git.
 		$target = $state['target'] ?? null;
-		if ($target && strpos($dir_name, $target . '-') === 0 && slic_worktree_is_existing($parent_dir . '/' . $target, $path)) {
-			// Extract branch from git
-			$current_branch = trim(shell_exec("git -C " . escapeshellarg($path) . " rev-parse --abbrev-ref HEAD 2>/dev/null"));
+		if ($target && strpos($dir_name, $target . '-') === 0 && ($existing = slic_worktree_is_existing($parent_dir . '/' . $target, $path))) {
+			// The branch git lists for the worktree: an inherited GIT_DIR would make `git -C` read the base checkout's HEAD.
+			// A detached HEAD has no branch.
+			$current_branch = $existing['branch'] ?? 'HEAD';
 
 			return [
 				'base_stack_id' => $stack_id,
@@ -1075,7 +1076,8 @@ function slic_stacks_migrate_legacy() {
 		$target_env      = '' !== $target_path && is_file( $target_path . '/.env.slic.local' ) ? read_env_file( $target_path . '/.env.slic.local' ) : [];
 		$docker_settings = [];
 		foreach ( [ 'SLIC_DOCKER_COMPOSE_BIN', 'SLIC_DOCKER_BIN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] as $key ) {
-			$value = 'DOCKER_CONFIG' === $key && isset( $target_env[ $key ] ) ? $target_env[ $key ] : (string) getenv( $key );
+			// Only the endpoint settings of the target are loaded: the rest, as its Compose command, are read from its file.
+			$value = $target_env[ $key ] ?? (string) getenv( $key );
 			if ( '' !== $value && ! ( 'SLIC_DOCKER_BIN' === $key && 'docker' === $value ) ) {
 				$docker_settings[] = "  {$key}={$value}" . PHP_EOL;
 			}
@@ -1172,8 +1174,7 @@ function slic_docker_current_endpoint() {
 
 	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves,
 	// through the `docker --context <name>` a Compose command such as `docker --context <name> compose` runs on.
-	$docker = docker_binary_argv();
-	$docker = [ 'docker' ] === $docker ? docker_bin() : implode( ' ', array_map( 'escapeshellarg', $docker ) );
+	$docker = docker_command();
 	exec( $docker . ' context show 2>/dev/null', $output, $status );
 	if ( 0 === $status && '' !== trim( $output[0] ?? '' ) ) {
 		$endpoint['SLIC_STARTED_DOCKER_CONTEXT'] = trim( $output[0] );
@@ -1183,8 +1184,9 @@ function slic_docker_current_endpoint() {
 	}
 
 	// `docker context update` can point a context at another daemon: the host it points at names the endpoint too.
+	// A `--context` the Compose command passes outranks DOCKER_HOST.
 	$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = $endpoint['SLIC_STARTED_DOCKER_HOST'];
-	if ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] ) {
+	if ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] || preg_grep( '/^(--context(=|$)|-c)/', docker_binary_argv() ) ) {
 		exec( $docker . ' context inspect ' . escapeshellarg( $endpoint['SLIC_STARTED_DOCKER_CONTEXT'] ) . ' --format ' . escapeshellarg( '{{.Endpoints.docker.Host}}' ) . ' 2>/dev/null', $host, $status );
 		$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = 0 === $status ? trim( $host[0] ?? '' ) : '';
 		if ( '' === $endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ) {

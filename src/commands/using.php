@@ -67,6 +67,9 @@ echo light_cyan( "Stack: {$stack_id}" . PHP_EOL );
 require_once __DIR__ . '/../stacks.php';
 if ( slic_stacks_ensure_ports( $stack_id ) ) {
 	$stack = slic_stacks_get( $stack_id );
+	if ( ! slic_stacks_is_running( $stack_id ) ) {
+		echo colorize( "<yellow>The stack is not running; these are its last known ports:</yellow>" . PHP_EOL );
+	}
 	if ( isset( $stack['ports']['wp'] ) ) {
 		echo colorize( "WordPress URL: <yellow>http://localhost:{$stack['ports']['wp']}</yellow>" . PHP_EOL );
 	}

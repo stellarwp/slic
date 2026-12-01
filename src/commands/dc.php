@@ -35,9 +35,27 @@ if ( $is_help ) {
 }
 
 $dc_args  = $args( '...' );
-$stack_id = slic_current_stack();
+// The stack whose settings, and Compose project, the command runs with.
+$stack_id = slic_loaded_stack();
+$is_down  = 'down' === docker_compose_subcommand( $dc_args );
 // slic's own teardown brings a stack down on the endpoint it was started on; a `down` run here must not run on another.
-if ( $stack_id && 'down' === docker_compose_subcommand( $dc_args ) ) {
+if ( $stack_id && $is_down ) {
 	slic_stacks_record_docker_endpoint( $stack_id, false );
 }
-exit( slic_realtime()( $dc_args ) );
+$status = slic_realtime()( $dc_args );
+
+// A `down` of the whole stack, with no service named, brought it down: it can be started on another endpoint.
+if ( $stack_id && $is_down && 0 === $status ) {
+	$names = [];
+	for ( $i = array_search( 'down', $dc_args, true ) + 1, $count = count( $dc_args ); $i < $count; $i++ ) {
+		if ( in_array( $dc_args[ $i ], [ '--rmi', '-t', '--timeout' ], true ) ) {
+			$i++;
+		} elseif ( 0 !== strpos( $dc_args[ $i ], '-' ) ) {
+			$names[] = $dc_args[ $i ];
+		}
+	}
+	if ( ! $names ) {
+		slic_stacks_forget_docker_endpoint( $stack_id );
+	}
+}
+exit( $status );

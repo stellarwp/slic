@@ -363,6 +363,10 @@ function command_stack_stop_all( $force_yes = false, $forget_endpoint = false ) 
 		if ( slic_stacks_unregister( $stack_id ) ) {
 			echo colorize( "Stack unregistered: <yellow>{$stack_id}</yellow>" . PHP_EOL );
 			$removed[] = $stack_id;
+		} else {
+			// Brought down, but still registered: the stop did not finish.
+			$results['failed'][] = $stack_id;
+			echo colorize( "<yellow>Warning: Failed to unregister stack {$stack_id}</yellow>" . PHP_EOL );
 		}
 	}
 

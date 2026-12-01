@@ -157,6 +157,18 @@ function docker_binary_argv(): array {
 }
 
 /**
+ * Returns the Docker command for a shell command line: the Docker executable and global options Compose runs with, as
+ * the `--context` of a `docker --context <name> compose` Compose command, else the `SLIC_DOCKER_BIN` one.
+ *
+ * @return string The Docker command, its arguments shell-quoted.
+ */
+function docker_command(): string {
+	$docker = docker_binary_argv();
+
+	return [ 'docker' ] === $docker ? docker_bin() : implode( ' ', array_map( 'escapeshellarg', $docker ) );
+}
+
+/**
  * Split a configured command prefix, preserving platform-specific path separators.
  *
  * @param string $command The executable and optional quoted prefix arguments.

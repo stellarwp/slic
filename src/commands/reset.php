@@ -60,8 +60,12 @@ if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
 // them, or the files it mounts would leave those containers with no way back to them.
 $stack_id = slic_current_stack();
 $recorded = null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
+// The teardown, run quietly, refuses a Docker config directory slic uses only inside the stack: say so, not the endpoint advice.
+$config = null !== $stack_id ? slic_stack_docker_config_kept_inside( $stack_id ) : '';
 if ( 0 !== quietly_tear_down_stack() && $recorded ) {
-	echo magenta( 'Nothing was reset: this stack could not be brought down on the Docker endpoint it was started on (' . slic_stacks_describe_docker_endpoint( $recorded ) . '), so its containers and volumes may still be there. ' . slic_stacks_docker_endpoint_advice() . ' Then run `slic reset` again.' . PHP_EOL );
+	echo magenta( '' !== $config
+		? "Nothing was reset: this stack was started with the Docker config directory {$config}, inside a stack's directories, and Docker runs the Compose plugin there: slic uses it only inside the stack. Run `slic reset` inside the stack, or with --stack." . PHP_EOL
+		: 'Nothing was reset: this stack could not be brought down on the Docker endpoint it was started on (' . slic_stacks_describe_docker_endpoint( $recorded ) . '), so its containers and volumes may still be there. ' . slic_stacks_docker_endpoint_advice() . ' Then run `slic reset` again.' . PHP_EOL );
 	exit( 1 );
 }
 
