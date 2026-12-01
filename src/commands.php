@@ -42,8 +42,10 @@ function command_stop( $stack_id = null, $unregister = true, $forget_endpoint = 
 
 	$status = teardown_stack( false, $stack_id );
 
-	// Only an endpoint the stack could not be brought down on is forgotten: one that can be reached may hold its containers.
-	$forgotten = 0 !== $status && $forget_endpoint && null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
+	// Only an endpoint the stack could not be brought down on is forgotten: one that can be reached may hold its containers,
+	// as one slic would not use from outside the stack because its Docker config directory is in a checkout.
+	$forgettable = 0 !== $status && $forget_endpoint && null !== $stack_id && '' === slic_stack_docker_config_kept_inside( $stack_id );
+	$forgotten   = $forgettable ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
 	if ( $forgotten ) {
 		echo magenta( 'Forgetting the Docker endpoint this stack was started on (' . slic_stacks_describe_docker_endpoint( $forgotten ) . '), as --forget-endpoint asks: any containers and volumes left there stay. Stopping the stack on the current endpoint.' . PHP_EOL );
 		slic_stacks_forget_docker_endpoint( $stack_id );

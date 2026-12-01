@@ -379,6 +379,9 @@ class StartStopTest extends BaseTestCase {
 			'stack stop <stack>'   => [ 'stack stop {stack}' ],
 			'stack stop all'       => [ 'stack stop all -y' ],
 			'stop, the only stack' => [ 'stop' ],
+			// The endpoint can be reached: --forget-endpoint is for one that cannot, and must not get around this.
+			'stack stop <stack> --forget-endpoint' => [ 'stack stop {stack} --forget-endpoint' ],
+			'stack stop all --forget-endpoint'     => [ 'stack stop all -y --forget-endpoint' ],
 		];
 	}
 
