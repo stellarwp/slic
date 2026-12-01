@@ -56,7 +56,8 @@ $ensure_airplane_mode_plugin_present = static function () {
 	}
 
 	if ( ! is_dir( $plugin_dir ) ) {
-		$cloned = process_realtime( 'git clone https://github.com/norcross/airplane-mode ' . $plugin_dir );
+		// No shell: the directory, which a target's `.env.slic.local` can set, reaches git as one path argument.
+		$cloned = process_argv_realtime( [ 'git', 'clone', '--', 'https://github.com/norcross/airplane-mode', $plugin_dir ] );
 		if ( $cloned !== 0 ) {
 			echo magenta( "Failed to clone the airplane-mode plugin." );
 			exit( 1 );

@@ -38,6 +38,27 @@ class AirplaneModeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_airplane_mode_clones_into_the_mu_plugins_directory_as_one_argument(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		$binDir     = $this->createTempDir();
+		$log        = $binDir . '/argv.log';
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg( $log ) . "\nexit 1\n" );
+		chmod( "{$binDir}/git", 0755 );
+		$muPluginsDir = $binDir . '/mu --config=core.hooksPath=' . $binDir . '/hooks';
+
+		// A target's `.env.slic.local` can set the mu-plugins directory slic clones the plugin into.
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_MU_PLUGINS_DIR={$muPluginsDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'airplane-mode on', [ 'PATH' => "{$binDir}:" . getenv( 'PATH' ) ] + $this->dockerMockEnv() );
+
+		$this->assertSame(
+			[ 'clone', '--', 'https://github.com/norcross/airplane-mode', $muPluginsDir . '/airplane-mode' ],
+			file( $log, FILE_IGNORE_NEW_LINES ),
+			'The mu-plugins directory should reach git as one path argument, never as options.'
+		);
+	}
+
 	public function test_airplane_mode_help_shows_usage(): void {
 		$output = $this->slicExec( 'airplane-mode help' );
 
