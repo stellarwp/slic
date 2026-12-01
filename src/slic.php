@@ -1755,7 +1755,9 @@ function slic_handle_interactive( callable $args ) {
 	$value = 'on' === $toggle ? 1 : 0;
 	echo 'Interactive status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) );
 
-	if ( $value === (int) getenv( 'SLIC_INTERACTIVE' ) ) {
+	// A target's .env.slic.local can set it too: only the value saved in the stack settings counts as saved.
+	$saved = is_file( $run_settings_file ) ? read_env_file( $run_settings_file ) : [];
+	if ( isset( $saved['SLIC_INTERACTIVE'] ) && $value === (int) $saved['SLIC_INTERACTIVE'] ) {
 		return;
 	}
 

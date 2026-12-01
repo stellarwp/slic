@@ -70,4 +70,19 @@ class InteractiveTest extends BaseTestCase {
 			'Calling interactive with no argument should default to turning it on.'
 		);
 	}
+
+	public function test_interactive_off_is_saved_when_the_target_already_turns_it_off(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_INTERACTIVE=0\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'interactive off' );
+
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		$this->assertStringContainsString(
+			'SLIC_INTERACTIVE=0',
+			(string) file_get_contents( $stateFile ),
+			'Turning interactive off should save it in the stack settings, not only in the target\'s.'
+		);
+	}
 }
