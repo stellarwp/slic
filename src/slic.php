@@ -1476,13 +1476,24 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 
 	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
 	$current = [];
+	$moved   = false;
 	foreach ( $recorded as $started_key => $value ) {
 		$key             = substr( $started_key, strlen( 'SLIC_STARTED_' ) );
 		$current[ $key ] = getenv( $key );
+		$moved           = $moved || (string) $current[ $key ] !== $value;
 		putenv( '' === $value ? $key : "{$key}={$value}" );
 	}
 
 	$status = ( $passive ? slic_passive( $stack_id ) : slic_realtime( $stack_id ) )( [ 'down', '--volumes', '--remove-orphans' ] );
+
+	// The target now names another endpoint and the recorded one is gone, as a removed context: nothing runs there to bring down.
+	if ( 0 !== $status && $moved ) {
+		exec( docker_bin() . ' info > /dev/null 2>&1', $info_output, $info_status );
+		if ( 0 !== $info_status ) {
+			echo magenta( 'The Docker endpoint this stack was started on (' . slic_stacks_describe_docker_endpoint( $recorded ) . ') cannot be reached: slic forgets it and treats the stack as stopped there.' . PHP_EOL );
+			$status = 0;
+		}
+	}
 
 	// What runs next, as the start of a restart, runs on the endpoint the target names.
 	foreach ( $current as $key => $value ) {

@@ -1132,15 +1132,27 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 
 	// Its containers may still run on the recorded endpoint: recording this one would leave them there when it is torn down.
 	if ( $recorded ) {
-		$settings = [];
-		foreach ( array_filter( $recorded, 'strlen' ) as $key => $value ) {
-			$settings[] = substr( $key, strlen( 'SLIC_STARTED_' ) ) . "={$value}";
-		}
-		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . ( implode( ' ', $settings ) ?: 'the default one' ) . "): run `slic stop` to bring them down there, then run this command again." . PHP_EOL );
+		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . slic_stacks_describe_docker_endpoint( $recorded ) . "): run `slic stop` to bring them down there, or to forget that endpoint if it can no longer be reached, then run this command again." . PHP_EOL );
 		exit( 1 );
 	}
 
 	write_env_file( $state_file, $endpoint, true );
+}
+
+/**
+ * Describes a recorded Docker endpoint by the settings that name it.
+ *
+ * @param array<string,string> $recorded The recorded endpoint settings, keyed `SLIC_STARTED_<setting>`.
+ *
+ * @return string The endpoint's settings, or "the default one".
+ */
+function slic_stacks_describe_docker_endpoint( array $recorded ) {
+	$settings = [];
+	foreach ( array_filter( $recorded, 'strlen' ) as $key => $value ) {
+		$settings[] = substr( $key, strlen( 'SLIC_STARTED_' ) ) . "={$value}";
+	}
+
+	return implode( ' ', $settings ) ?: 'the default one';
 }
 
 /**

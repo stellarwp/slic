@@ -287,6 +287,32 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
 	}
 
+	public function test_a_stack_whose_docker_endpoint_is_gone_is_stopped_and_started_on_the_one_its_target_now_names(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+		$gone = [ 'SLIC_DOCKER_MOCK_MISSING_CONTEXT' => 'remote-box' ];
+
+		$output = $this->slicExec( 'stop; echo "exit=$?"', $gone + $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'Stopping a stack whose Docker endpoint is gone should succeed.' );
+		$this->assertStringContainsString( 'DOCKER_CONTEXT=remote-box', $output, 'slic should say which Docker endpoint it can no longer reach.' );
+
+		$this->slicExec( 'start', $gone + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
+	}
+
+	public function test_a_stack_that_fails_to_come_down_on_a_reachable_docker_endpoint_is_still_not_started_on_another(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+
+		$output = $this->slicExec( 'stop; echo "exit=$?"', [ 'SLIC_DOCKER_MOCK_FAIL' => ' down ' ] + $this->dockerMockEnv() );
+
+		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail when the stack cannot be brought down on a reachable endpoint.' );
+
+		$output = $this->slicExec( 'start', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# up #', 'The stack should not be started on another Docker endpoint while its containers may run on the first.' . PHP_EOL . $output, false );
+	}
+
 	public function test_reset_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 
