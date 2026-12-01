@@ -1150,8 +1150,11 @@ function slic_docker_current_endpoint() {
 		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
 	}
 
-	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves.
-	exec( docker_bin() . ' context show 2>/dev/null', $output, $status );
+	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves,
+	// through the `docker --context <name>` a Compose command such as `docker --context <name> compose` runs on.
+	$docker = docker_binary_argv();
+	$docker = [ 'docker' ] === $docker ? docker_bin() : implode( ' ', array_map( 'escapeshellarg', $docker ) );
+	exec( $docker . ' context show 2>/dev/null', $output, $status );
 	if ( 0 === $status && '' !== trim( $output[0] ?? '' ) ) {
 		$endpoint['SLIC_STARTED_DOCKER_CONTEXT'] = trim( $output[0] );
 	}

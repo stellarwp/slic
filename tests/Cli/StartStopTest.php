@@ -495,4 +495,14 @@ class StartStopTest extends BaseTestCase {
 
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', "The containers slic {$command} created should be brought down on the context they were created on." );
 	}
+
+	public function test_a_stack_started_through_a_compose_command_with_its_own_context_is_brought_down_on_that_context(): void {
+		$this->setUpPluginsDir();
+		$wrapper = [ 'SLIC_DOCKER_COMPOSE_BIN' => $this->dockerMockEnv()['SLIC_DOCKER_BIN'] . ' --context qa-a compose' ];
+		$this->slicExec( 'start', $wrapper + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The stack should be brought down on the context its Compose command created it on.' );
+	}
 }
