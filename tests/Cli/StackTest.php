@@ -252,6 +252,25 @@ class StackTest extends BaseTestCase {
 		$this->assertDockerCalled( '#' . preg_quote( $homeDir, '#' ) . '#', 'Outside the only stack, the HOME and XDG_CONFIG_HOME its target sets should not reach Docker.', false );
 	}
 
+	public function test_stopping_all_stacks_does_not_run_the_compose_another_stacks_target_sets(): void {
+		$marker  = $this->createTempDir() . '/ran';
+		$compose = $this->createTempDir() . '/compose';
+		file_put_contents( $compose, "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( $compose, 0755 );
+		$otherDir = $this->setUpPluginsDir();
+		file_put_contents( $otherDir . '/test-plugin/.env.slic.local', "SLIC_DOCKER_COMPOSE_BIN={$compose}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		// Inside the other stack its target's Compose binary applies.
+		@unlink( $marker );
+
+		$this->slicExec( 'stack stop all -y', $this->dockerMockLogEnv() );
+
+		$this->assertFileDoesNotExist( $marker, 'Stopping all stacks should not run the Compose binary another stack\'s target sets.' );
+		$this->assertDockerCalled( '#-p slic_' . substr( md5( realpath( $otherDir ) ), 0, 8 ) . ' .* down #', 'The other stack should still be brought down.' );
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';

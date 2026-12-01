@@ -17,6 +17,22 @@ class CompletionTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_branches_of_the_only_stack_completed_from_outside_it_do_not_run_the_git_its_target_sets(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$repo   = $this->setUpGitTargetStackWithBranch( 'only-in-target' );
+		$marker = $this->createTempDir() . '/ran';
+		$binDir = $this->createTempDir();
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\nexec " . escapeshellarg( trim( (string) shell_exec( 'command -v git' ) ) ) . " \"\$@\"\n" );
+		chmod( "{$binDir}/git", 0755 );
+		file_put_contents( $repo . '/.env.slic.local', "PATH={$binDir}:" . getenv( 'PATH' ) . "\n" );
+		chdir( $this->createTempDir() );
+
+		$completions = explode( "\n", $this->complete( [ 'slic', 'worktree', 'remove', '' ], 3 ) );
+
+		$this->assertFileDoesNotExist( $marker, 'Completing branches from outside the only stack should not run the git its target puts on PATH.' );
+		$this->assertContains( 'only-in-target', $completions, 'The branches should still complete.' );
+	}
+
 	public function test_worktree_add_completes_no_existing_branch(): void {
 		$this->setUpGitTargetStackWithBranch( 'only-in-target' );
 

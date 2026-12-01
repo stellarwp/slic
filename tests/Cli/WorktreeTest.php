@@ -228,6 +228,29 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_worktree_remove_from_the_base_does_not_run_the_git_the_worktree_target_sets(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeDir = dirname( $pluginDir ) . '/test-plugin-feature-x';
+		$marker      = $this->createTempDir() . '/ran';
+		$binDir      = $this->createTempDir();
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\nexec " . escapeshellarg( trim( (string) shell_exec( 'command -v git' ) ) ) . " \"\$@\"\n" );
+		chmod( "{$binDir}/git", 0755 );
+		// Untracked, the settings file would keep the worktree from being removed.
+		file_put_contents( $pluginDir . '/.git/info/exclude', ".env.slic.local\n", FILE_APPEND );
+		file_put_contents( $worktreeDir . '/.env.slic.local', "PATH={$binDir}:" . getenv( 'PATH' ) . "\n" );
+
+		try {
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		} finally {
+			@unlink( $worktreeDir . '/.env.slic.local' );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertFileDoesNotExist( $marker, 'Removing a worktree from its base stack should not run the git its .env.slic.local puts on PATH.' );
+		$this->assertDirectoryDoesNotExist( $worktreeDir, 'The worktree should still be removed.' );
+	}
+
 	public function test_worktree_remove_accepts_the_yes_flag_before_the_branch(): void {
 		$this->setUpGitPluginStack();
 		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );

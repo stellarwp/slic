@@ -375,14 +375,11 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		require_once __DIR__ . '/stacks.php';
 	}
 
-	$outside_stack = false;
 	if ( ! $stack_id ) {
-		global $SLIC_STACK_OVERRIDE;
-		$explicit_stack = ! empty( $SLIC_STACK_OVERRIDE ) || getenv( 'SLIC_STACK' );
-		$stack_id       = slic_current_stack();
-		// The only registered stack is used from anywhere: from outside it, its target's files do not choose host executables.
-		$outside_stack = $stack_id && ! $explicit_stack && null === slic_stacks_resolve_from_cwd();
+		$stack_id = slic_current_stack();
 	}
+	// The only registered stack is used from anywhere, and another stack is torn down from it: from outside a stack, its target's files do not choose host executables.
+	$outside_stack = $stack_id && slic_stack_is_used_from_outside( $stack_id );
 
 	if ( $stack_id ) {
 		/*

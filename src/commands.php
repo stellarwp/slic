@@ -15,11 +15,13 @@ namespace StellarWP\Slic;
  */
 function command_stop( $stack_id = null, $unregister = true ) : int {
 	// Determine which stack to stop
+	$saved_env = null;
 	if ( null === $stack_id ) {
 		$stack_id = slic_current_stack();
 	} else {
 		// slic loaded the settings of the stack it runs in: a named stack needs its own, such as its worktree mount.
 		// Start from the environment slic started with, so no setting of the stack it runs in carries over.
+		$saved_env = getenv();
 		slic_restore_initial_environment();
 		setup_slic_env( root(), true, $stack_id, true );
 	}
@@ -78,6 +80,16 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 	}
 
 	slic_cache_flush();
+
+	// Put back the environment of the stack slic runs in: what runs next, as git in `worktree remove`, must not get the named stack's.
+	if ( null !== $saved_env ) {
+		foreach ( array_diff_key( getenv(), $saved_env ) as $key => $value ) {
+			putenv( $key );
+		}
+		foreach ( $saved_env as $key => $value ) {
+			putenv( "{$key}={$value}" );
+		}
+	}
 
 	return $status;
 }
