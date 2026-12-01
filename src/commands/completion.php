@@ -221,9 +221,23 @@ function is_installed( $shell ) {
 			$file = ( getenv( 'ZDOTDIR' ) ?: $home ) . '/.zshrc';
 			if ( file_exists( $file ) ) {
 				$content = file_get_contents( $file );
-				return strpos( $content, '# slic completions' ) !== false
-					|| strpos( $content, 'completions/zsh/_slic' ) !== false
-					|| strpos( $content, get_completions_dir() . '/zsh' ) !== false;
+				if ( strpos( $content, '# slic completions' ) !== false || strpos( $content, 'completions/zsh/_slic' ) !== false ) {
+					return true;
+				}
+				// A manual install can name slic's directory from ~, $HOME or ${HOME}, or through a symlink.
+				$completions_dir = realpath( get_completions_dir() . '/zsh' );
+				preg_match_all( '#[^\s"\'()=]*completions/zsh\b#', $content, $paths );
+				foreach ( $paths[0] as $path ) {
+					foreach ( [ '~/', '$HOME/', '${HOME}/' ] as $prefix ) {
+						if ( strpos( $path, $prefix ) === 0 ) {
+							$path = $home . '/' . substr( $path, strlen( $prefix ) );
+							break;
+						}
+					}
+					if ( false !== $completions_dir && realpath( $path ) === $completions_dir ) {
+						return true;
+					}
+				}
 			}
 			return false;
 

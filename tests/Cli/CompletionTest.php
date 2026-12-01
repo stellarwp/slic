@@ -557,6 +557,42 @@ class CompletionTest extends BaseTestCase {
 		$this->assertSame( $zshrc, file_get_contents( $tempHome . '/.zshrc' ) );
 	}
 
+	public static function homePrefixProvider(): array {
+		return [
+			'tilde'        => [ '~' ],
+			'$HOME'        => [ '$HOME' ],
+			'${HOME}'      => [ '${HOME}' ],
+			'quoted $HOME' => [ '"$HOME' ],
+		];
+	}
+
+	#[DataProvider( 'homePrefixProvider' )]
+	public function test_completion_install_zsh_recognises_a_manual_install_written_from_home( string $prefix ): void {
+		// slic's copy lives in the temp directory, so that directory is the home the line is written from.
+		$home    = realpath( dirname( self::slicRoot() ) );
+		$zdotdir = $this->createTempDir();
+		$suffix  = '"' === $prefix[0] ? '"' : '';
+		$zshrc   = 'fpath=(' . $prefix . '/' . basename( self::slicRoot() ) . "/completions/zsh{$suffix} \$fpath)\nautoload -Uz compinit && compinit\n";
+		file_put_contents( $zdotdir . '/.zshrc', $zshrc );
+
+		$output = $this->slicExec( 'completion install zsh', [ 'HOME' => $home, 'ZDOTDIR' => $zdotdir ], "yes\n" );
+
+		$this->assertStringContainsString( 'appear to be already installed', $output );
+		$this->assertSame( $zshrc, file_get_contents( $zdotdir . '/.zshrc' ) );
+	}
+
+	public function test_completion_install_zsh_recognises_a_manual_install_through_a_symlink(): void {
+		$tempHome = $this->createTempDir();
+		symlink( self::slicRoot(), $tempHome . '/slic' );
+		$zshrc = "fpath=(~/slic/completions/zsh \$fpath)\nautoload -Uz compinit && compinit\n";
+		file_put_contents( $tempHome . '/.zshrc', $zshrc );
+
+		$output = $this->slicExec( 'completion install zsh', [ 'HOME' => $tempHome, 'ZDOTDIR' => '' ], "yes\n" );
+
+		$this->assertStringContainsString( 'appear to be already installed', $output );
+		$this->assertSame( $zshrc, file_get_contents( $tempHome . '/.zshrc' ) );
+	}
+
 	public function test_completion_install_bash_without_rc_files_writes_bashrc(): void {
 		$tempHome = $this->createTempDir();
 
