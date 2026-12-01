@@ -461,6 +461,33 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The stack should be brought down on the context it was started on.' );
 	}
 
+	public function test_dc_down_is_refused_while_the_stack_is_on_another_docker_endpoint(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'start', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+		$onB = [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-b' ];
+
+		$output = $this->slicExec( 'dc down --volumes; echo "exit=$?"', $onB + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# down #', 'dc down should not run on another Docker endpoint than the stack was started on.' . PHP_EOL . $output, false );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'A refused dc down should fail.' );
+		$this->assertStringContainsString( 'slic stop', $output, 'slic should say how to bring the stack down where it was started.' );
+
+		$this->slicExec( 'stop', $onB + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The record should stay, and the stack be brought down where it was started.' );
+	}
+
+	public function test_dc_down_runs_on_the_docker_endpoint_the_stack_was_started_on(): void {
+		$this->setUpPluginsDir();
+		$onA = [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ];
+		$this->slicExec( 'start', $onA + $this->dockerMockEnv() );
+
+		$output = $this->slicExec( 'dc down --volumes; echo "exit=$?"', $onA + $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'dc down should run on the endpoint the stack was started on.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '# down --volumes$#', 'dc down should run on the endpoint the stack was started on.' );
+	}
+
 	public function test_a_stack_started_on_a_docker_host_is_brought_down_on_that_host_without_a_context(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'start', [ 'DOCKER_HOST' => 'tcp://qa-box:2375' ] + $this->dockerMockEnv() );

@@ -34,5 +34,10 @@ if ( $is_help ) {
 	return;
 }
 
-$dc_args = $args( '...' );
+$dc_args  = $args( '...' );
+$stack_id = slic_current_stack();
+// slic's own teardown brings a stack down on the endpoint it was started on; a `down` run here must not run on another.
+if ( $stack_id && 'down' === docker_compose_subcommand( $dc_args ) ) {
+	slic_stacks_record_docker_endpoint( $stack_id, false );
+}
 exit( slic_realtime()( $dc_args ) );
