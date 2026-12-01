@@ -23,7 +23,8 @@ class DcExecPsTest extends BaseTestCase {
 
 		$this->assertStringNotContainsString( 'does not exist', $output, 'Arguments after -- are not slic options.' );
 		$this->assertDockerCalled(
-			'/run --rm slic echo -- --stack=staging -q$/',
+			// In CI, or without a terminal, slic adds `-T` to `run`; what follows `--` must still arrive unchanged.
+			'/run (-T )?--rm slic echo -- --stack=staging -q$/',
 			'Arguments after -- should reach docker compose unchanged.'
 		);
 	}
