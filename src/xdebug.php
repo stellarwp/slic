@@ -203,6 +203,23 @@ function slic_toggle_run_file() {
 }
 
 /**
+ * Returns whether a toggle value is already saved in the run settings file.
+ *
+ * A target's .env.slic.local can set the same variable, so the environment can match a value that was never saved.
+ *
+ * @param string $run_settings_file Absolute path to the run settings file.
+ * @param string $key               The variable the toggle saves.
+ * @param int    $value             The value to save.
+ *
+ * @return bool Whether the file already saves that value.
+ */
+function slic_toggle_is_saved( $run_settings_file, $key, $value ) {
+	$saved = is_file( $run_settings_file ) ? read_env_file( $run_settings_file ) : [];
+
+	return isset( $saved[ $key ] ) && $value === (int) $saved[ $key ];
+}
+
+/**
  * Returns whether Xdebug is enabled in slic configuration or in a running PHP service.
  *
  * @return bool Whether Xdebug is enabled.
@@ -278,7 +295,7 @@ function slic_handle_xdebug( callable $args, $confirm = false ) {
 
 	echo 'XDebug status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) ) . PHP_EOL;
 
-	if ( $value !== (int) getenv( 'XDE' ) ) {
+	if ( ! slic_toggle_is_saved( $run_settings_file, 'XDE', $value ) ) {
 		$xdebug_env_vars = [ 'XDE' => $value, 'XDEBUG_DISABLE' => 1 === $value ? 0 : 1 ];
 		write_env_file( $run_settings_file, $xdebug_env_vars, true );
 	}
@@ -375,7 +392,7 @@ function slic_handle_pcov( callable $args, $confirm = false ) {
 
 	echo 'PCOV status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) ) . PHP_EOL;
 
-	if ( $value !== (int) getenv( 'PCOV_ENABLED' ) ) {
+	if ( ! slic_toggle_is_saved( $run_settings_file, 'PCOV_ENABLED', $value ) ) {
 		write_env_file( $run_settings_file, [ 'PCOV_ENABLED' => $value ], true );
 	}
 

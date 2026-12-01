@@ -1744,7 +1744,7 @@ function slic_handle_build_prompt( callable $args ) {
 	$value = 'on' === $toggle ? 1 : 0;
 	echo 'Build Prompt status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) );
 
-	if ( $value === (int) getenv( 'SLIC_BUILD_PROMPT' ) ) {
+	if ( slic_toggle_is_saved( $run_settings_file, 'SLIC_BUILD_PROMPT', $value ) ) {
 		return;
 	}
 
@@ -1783,9 +1783,7 @@ function slic_handle_interactive( callable $args ) {
 	$value = 'on' === $toggle ? 1 : 0;
 	echo 'Interactive status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) );
 
-	// A target's .env.slic.local can set it too: only the value saved in the stack settings counts as saved.
-	$saved = is_file( $run_settings_file ) ? read_env_file( $run_settings_file ) : [];
-	if ( isset( $saved['SLIC_INTERACTIVE'] ) && $value === (int) $saved['SLIC_INTERACTIVE'] ) {
+	if ( slic_toggle_is_saved( $run_settings_file, 'SLIC_INTERACTIVE', $value ) ) {
 		return;
 	}
 
@@ -2212,7 +2210,7 @@ function slic_handle_build_subdir( callable $args ) {
 	$value = 'on' === $toggle ? 1 : 0;
 	echo 'Build Sub-directories status: ' . ( $value ? light_cyan( 'on' ) : magenta( 'off' ) );
 
-	if ( $value === (int) getenv( 'SLIC_BUILD_SUBDIR' ) ) {
+	if ( slic_toggle_is_saved( $run_settings_file, 'SLIC_BUILD_SUBDIR', $value ) ) {
 		return;
 	}
 

@@ -36,6 +36,32 @@ class ToggleSettingsTest extends BaseTestCase {
 		);
 	}
 
+	public static function targetToggleProvider(): array {
+		return [
+			'interactive'  => [ 'interactive', 'SLIC_INTERACTIVE' ],
+			'build-prompt' => [ 'build-prompt', 'SLIC_BUILD_PROMPT' ],
+			'build-subdir' => [ 'build-subdir', 'SLIC_BUILD_SUBDIR' ],
+			'xdebug'       => [ 'xdebug', 'XDE' ],
+			'pcov'         => [ 'pcov', 'PCOV_ENABLED' ],
+		];
+	}
+
+	#[DataProvider( 'targetToggleProvider' )]
+	public function test_toggle_off_is_saved_when_the_target_already_turns_it_off( string $toggle, string $key ): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "{$key}=0\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( "{$toggle} off", $this->dockerMockEnv() );
+
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		$this->assertStringContainsString(
+			"{$key}=0",
+			(string) @file_get_contents( $stateFile ),
+			"Turning {$toggle} off should save it in the stack settings, not only in the target's."
+		);
+	}
+
 	public function test_composer_cache_set_applies_to_the_current_stack_only(): void {
 		$otherStack = $this->setUpPluginsDir( 'other-plugin' );
 		$this->setUpPluginsDir( 'this-plugin' );
