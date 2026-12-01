@@ -68,13 +68,15 @@ class RunTest extends BaseTestCase {
 		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=' . preg_quote( $scripts, '#' ) . '\]$#', 'Inside the stack, the scripts directory its target sets should apply.' );
 		$this->assertStringNotContainsString( 'Ignored', $output );
 
-		// Outside the only stack, a host directory its target sets does not apply, and slic says so.
+		// Outside the only stack, a host directory its target sets does not apply, whatever its case, as Windows reads
+		// environment names, and slic says so.
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "slic_scripts={$scripts}\n" );
 		chdir( $this->createTempDir() );
-		$output = $this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_SCRIPTS' ] ) );
-		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=' . preg_quote( $scripts, '#' ) . '\]$#', 'Outside the stack, the scripts directory its target sets should not apply.', false );
-		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=\S*containers/scripts\]$#', 'Outside the stack, slic\'s own scripts directory should apply.' );
-		$this->assertMatchesRegularExpression( '#Ignored SLIC_SCRIPTS from \S*/test-plugin/\.env\.slic\.local.*--stack#', $output );
-		$this->assertSame( 1, substr_count( $output, 'Ignored SLIC_SCRIPTS' ), 'The notice should print once.' );
+		$output = $this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_SCRIPTS', 'slic_scripts' ] ) );
+		$this->assertDockerCalled( '#' . preg_quote( $scripts, '#' ) . '#', 'Outside the stack, the scripts directory its target sets should not apply.', false );
+		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=\S*containers/scripts\] \[slic_scripts=\]$#', 'Outside the stack, slic\'s own scripts directory should apply.' );
+		$this->assertMatchesRegularExpression( '#Ignored slic_scripts from \S*/test-plugin/\.env\.slic\.local.*--stack#', $output );
+		$this->assertSame( 1, substr_count( $output, 'Ignored slic_scripts' ), 'The notice should print once.' );
 	}
 
 	public function test_run_from_outside_the_stack_mounts_the_wordpress_directory_use_recorded_inside_it(): void {
