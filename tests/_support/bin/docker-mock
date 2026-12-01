@@ -29,6 +29,12 @@ if [ -n "${SLIC_DOCKER_MOCK_MISSING_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "
 	echo "context \"$DOCKER_CONTEXT\" does not exist" >&2
 	exit 1
 fi
+# `context show` prints the context Docker resolves: DOCKER_CONTEXT, else SLIC_DOCKER_MOCK_CURRENT_CONTEXT, standing for the
+# current context of the Docker config, as `docker context use` sets it, else `default`. It reads the local config only.
+if [ "${1:-} ${2:-}" = 'context show' ]; then
+	echo "${DOCKER_CONTEXT:-${SLIC_DOCKER_MOCK_CURRENT_CONTEXT:-default}}"
+	exit 0
+fi
 # When SLIC_DOCKER_MOCK_DOWN_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as when the context exists but its
 # daemon is not running; `context inspect` reads only the local configuration, so it still succeeds.
 if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ] && [ "${1:-} ${2:-}" != 'context inspect' ]; then

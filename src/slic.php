@@ -1481,6 +1481,10 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 		$key             = substr( $started_key, strlen( 'SLIC_STARTED_' ) );
 		$current[ $key ] = getenv( $key );
 		$moved           = $moved || (string) $current[ $key ] !== $value;
+		// A recorded DOCKER_HOST names the endpoint itself: the context Docker resolved alongside it is only `default`.
+		if ( 'DOCKER_CONTEXT' === $key && '' !== ( $recorded['SLIC_STARTED_DOCKER_HOST'] ?? '' ) ) {
+			$value = '';
+		}
 		putenv( '' === $value ? $key : "{$key}={$value}" );
 	}
 

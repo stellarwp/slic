@@ -329,6 +329,35 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# up #', 'The stack should not be started on another Docker endpoint while its containers may run on the first.' . PHP_EOL . $output, false );
 	}
 
+	public function test_a_stack_started_on_the_docker_config_current_context_is_brought_down_there_after_it_changes(): void {
+		$this->setUpPluginsDir();
+		// `docker context use qa-a` stores the current context in the Docker config: no DOCKER_CONTEXT is set.
+		$this->slicExec( 'start', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stack stop', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-b' ] + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The stack should be brought down on the context it was started on, not the one now current.' );
+	}
+
+	public function test_a_stack_is_brought_down_with_the_docker_config_directory_it_was_started_with(): void {
+		$this->setUpPluginsDir();
+		$configDir = $this->createTempDir();
+		$this->slicExec( 'start', [ 'DOCKER_CONFIG' => $configDir . '/a' ] + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stack stop', [ 'DOCKER_CONFIG' => $configDir . '/b' ] + $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONFIG=' . preg_quote( $configDir, '#' ) . '/a\]$#', 'The stack should be brought down with the Docker config directory it was started with.' );
+	}
+
+	public function test_a_stack_started_on_a_docker_host_is_brought_down_on_that_host_without_a_context(): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'start', [ 'DOCKER_HOST' => 'tcp://qa-box:2375' ] + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stack stop', $this->dockerMockLogEnv( [ 'DOCKER_HOST', 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_HOST=tcp://qa-box:2375\] \[DOCKER_CONTEXT=\]$#', 'The stack should be brought down on the host it was started on, with no context to contradict it.' );
+	}
+
 	public function test_reset_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 

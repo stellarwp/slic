@@ -1118,13 +1118,8 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 		return;
 	}
 
-	$endpoint = [];
-	foreach ( slic_docker_endpoint_keys() as $key ) {
-		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
-	}
-
+	$endpoint = slic_docker_current_endpoint();
 	$recorded = slic_stacks_recorded_docker_endpoint( $stack_id );
-	ksort( $endpoint );
 	ksort( $recorded );
 	if ( $recorded === $endpoint ) {
 		return;
@@ -1137,6 +1132,28 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 	}
 
 	write_env_file( $state_file, $endpoint, true );
+}
+
+/**
+ * Returns the Docker endpoint Compose would use now, keyed as slic records it.
+ *
+ * @return array<string,string> DOCKER_HOST and its TLS settings, the Docker config directory, empty for the default one, and
+ *                              the context Docker resolves, keyed `SLIC_STARTED_<setting>`.
+ */
+function slic_docker_current_endpoint() {
+	$endpoint = [];
+	foreach ( array_merge( slic_docker_endpoint_keys(), [ 'DOCKER_CONFIG' ] ) as $key ) {
+		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
+	}
+
+	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves.
+	exec( docker_bin() . ' context show 2>/dev/null', $output, $status );
+	if ( 0 === $status && '' !== trim( $output[0] ?? '' ) ) {
+		$endpoint['SLIC_STARTED_DOCKER_CONTEXT'] = trim( $output[0] );
+	}
+	ksort( $endpoint );
+
+	return $endpoint;
 }
 
 /**
@@ -1165,7 +1182,7 @@ function slic_stacks_describe_docker_endpoint( array $recorded ) {
 function slic_stacks_recorded_docker_endpoint( $stack_id ) {
 	$state_file = slic_stacks_get_state_file( $stack_id );
 	$keys       = [];
-	foreach ( slic_docker_endpoint_keys() as $key ) {
+	foreach ( array_merge( slic_docker_endpoint_keys(), [ 'DOCKER_CONFIG' ] ) as $key ) {
 		$keys["SLIC_STARTED_{$key}"] = true;
 	}
 
