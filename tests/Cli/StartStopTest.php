@@ -527,4 +527,16 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'The unreachable endpoint should be tried first.' );
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=\]$#', 'The stack whose endpoint cannot be reached should be forgotten there and brought down on the current one.' );
 	}
+
+	public function test_a_stack_recorded_by_an_earlier_build_keeps_working_on_the_same_docker_endpoint(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		// Earlier 3.0.0 builds recorded the raw variables only: no Docker config directory, an empty context for the default one.
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		file_put_contents( $stateFile, "\nSLIC_STARTED_DOCKER_CERT_PATH=\nSLIC_STARTED_DOCKER_CONTEXT=\nSLIC_STARTED_DOCKER_HOST=\nSLIC_STARTED_DOCKER_TLS=\nSLIC_STARTED_DOCKER_TLS_VERIFY=\n", FILE_APPEND );
+
+		$output = $this->slicExec( 'start; echo "exit=$?"', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'A stack recorded by an earlier build should start on the same endpoint.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '# up #', 'A stack recorded by an earlier build should start on the same endpoint.' );
+	}
 }

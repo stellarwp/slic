@@ -1124,8 +1124,17 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 	}
 
 	$endpoint = slic_docker_current_endpoint();
+	$current  = $endpoint;
+	if ( $recorded && ! isset( $recorded['SLIC_STARTED_DOCKER_CONFIG'] ) ) {
+		// Earlier 3.0.0 builds recorded the raw variables, with no Docker config directory: compare such a record with them.
+		$current = [];
+		foreach ( slic_docker_endpoint_keys() as $key ) {
+			$current["SLIC_STARTED_{$key}"] = (string) getenv( $key );
+		}
+		ksort( $current );
+	}
 	ksort( $recorded );
-	if ( $recorded === $endpoint ) {
+	if ( $recorded === $current ) {
 		return;
 	}
 
