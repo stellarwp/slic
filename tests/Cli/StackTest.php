@@ -355,6 +355,30 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_the_only_stack_used_from_outside_it_ignores_unknown_and_differently_cased_target_settings(): void {
+		$marker = $this->createTempDir() . '/ran';
+		$binary = $this->createTempDir() . '/docker';
+		file_put_contents( $binary, "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( $binary, 0755 );
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		// Windows looks environment names up whatever their case: these would be SLIC_DOCKER_BIN and SLIC_DOCKER_COMPOSE_BIN there.
+		file_put_contents(
+			$stackDir . '/test-plugin/.env.slic.local',
+			"SLIC_REVIEW_NOTE=invented\nSLIC_docker_bin={$binary}\nSlic_Docker_Compose_Bin={$binary}\n"
+		);
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'SLIC_REVIEW_NOTE', 'SLIC_docker_bin', 'Slic_Docker_Compose_Bin' ] ) );
+
+		$this->assertDockerCalled(
+			'# down .*\[SLIC_REVIEW_NOTE=\] \[SLIC_docker_bin=\] \[Slic_Docker_Compose_Bin=\]$#',
+			'Outside the only stack, a setting slic does not read, or one spelled in another case, should not apply from its target.'
+		);
+		$this->assertFileDoesNotExist( $marker, 'Outside the only stack, the Docker binaries its target names in any case should not run.' );
+	}
+
 	public function test_stopping_all_stacks_does_not_run_the_compose_another_stacks_target_sets(): void {
 		$marker  = $this->createTempDir() . '/ran';
 		$compose = $this->createTempDir() . '/compose';

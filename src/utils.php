@@ -783,9 +783,39 @@ function slic_initial_environment() {
 }
 
 /**
+ * Returns the settings slic applies from a target's `.env.slic.local` when the stack is used from outside it: the ones
+ * slic and its Compose files read. The Docker binaries, PATH, and slic's own stack state are not among them.
+ *
+ * @return string[] The setting names, upper case.
+ */
+function slic_target_settings_read_from_outside() {
+	return [
+		// slic's own settings, from `.env.slic` and the getenv() calls in src/.
+		'CLI_VERBOSITY', 'SLIC_TEST_SUBNET', 'SLIC_GIT_DOMAIN', 'SLIC_GIT_HANDLE', 'SLIC_BUILD_PROMPT', 'SLIC_BUILD_SUBDIR',
+		'SLIC_INTERACTIVE', 'SLIC_PHP_VERSION', 'SLIC_COMPOSER_VERSION', 'SLIC_DB_IMAGE', 'SLIC_DB_NO_MIN', 'SLIC_HOST',
+		// Directories slic and the Compose files read; slic_target_host_path_settings() lists the ones on the host.
+		'SLIC_PLUGINS_DIR', 'SLIC_THEMES_DIR', 'SLIC_WP_DIR', 'SLIC_MU_PLUGINS_DIR', 'SLIC_SITE_PLUGINS_DIR',
+		'SLIC_SITE_THEMES_DIR', 'SLIC_SCRIPTS', 'SLIC_WP_CONTENT_CONTAINER_DIR', 'COMPOSER_CACHE_DIR',
+		// Container settings the Compose files read.
+		'SLIC_DB_PLATFORM', 'SLIC_DB_HEALTHCHECK', 'SLIC_CHROME_IMAGE', 'SLIC_CHROME_CONTAINER_SHM_SIZE', 'SLIC_PLAYWRIGHT_IMAGE',
+		'SLIC_PLAYWRIGHT_CONTAINER_SHM_SIZE', 'SLIC_WP_HTTP_BLOCK_EXTERNAL', 'SLIC_DISABLE_WP_CRON', 'SLIC_WP_AUTO_UPDATE_CORE',
+		'SLIC_AUTOMATIC_UPDATER_DISABLED', 'MYSQL_ROOT_PASSWORD', 'COMPOSER_AUTH', 'CI', 'PCOV_ENABLED', 'XDEBUG_DISABLE',
+		// The ports the Compose files publish the services on.
+		'WORDPRESS_HTTP_PORT', 'SLIC_DB_LOCALHOST_PORT', 'SLIC_REDIS_LOCALHOST_PORT',
+		// XDebug settings.
+		'XDE', 'XDH', 'XDK', 'XDP',
+		// The Docker endpoint the stack runs on.
+		'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH',
+		// The user the containers run as: numbers only, see slic_is_target_setting_read_from_outside().
+		'SLIC_UID', 'SLIC_GID', 'UID', 'GID',
+	];
+}
+
+/**
  * Whether slic applies a setting of a target's `.env.slic.local` when the stack is used from outside it: only the settings
  * slic and its Compose files read, so no other, such as PATH, SHELLOPTS or an exported shell function, chooses what runs
- * on the host. The Docker binaries choose executables, so they are left out too, and the user ids apply only as numbers.
+ * on the host, and the user ids apply only as numbers. Names compare in upper case, as Windows looks them up whatever
+ * their case, so no spelling of an excluded setting gets through.
  *
  * @param string $key   The environment variable name.
  * @param string $value The environment variable value.
@@ -793,11 +823,13 @@ function slic_initial_environment() {
  * @return bool Whether the setting applies from outside the stack.
  */
 function slic_is_target_setting_read_from_outside( $key, $value ) {
+	$key = strtoupper( $key );
+
 	if ( in_array( $key, [ 'SLIC_UID', 'SLIC_GID', 'UID', 'GID' ], true ) ) {
 		return 1 === preg_match( '/^\d*$/', $value );
 	}
 
-	return 1 === preg_match( '/^((?!SLIC_DOCKER_BIN$|SLIC_DOCKER_COMPOSE_BIN$)SLIC_\w+|XDE|XDH|XDK|XDP|XDEBUG_DISABLE|WORDPRESS_\w+|MYSQL_\w+|COMPOSER_\w+|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_TLS|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PCOV_ENABLED|CLI_VERBOSITY|UID|GID)$/', $key );
+	return in_array( $key, slic_target_settings_read_from_outside(), true );
 }
 
 /**
