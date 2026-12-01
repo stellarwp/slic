@@ -444,6 +444,15 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		slic_restore_host_executable_settings( $host_env );
 	}
 
+	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
+	if ( $teardown ) {
+		foreach ( slic_docker_endpoint_keys() as $key ) {
+			if ( array_key_exists( "SLIC_STARTED_{$key}", $run_env ) ) {
+				putenv( '' === $run_env["SLIC_STARTED_{$key}"] ? $key : "{$key}={$run_env["SLIC_STARTED_{$key}"]}" );
+			}
+		}
+	}
+
 	// Load the stack's XDebug configuration after the target's overrides: an XDP set there is the user's, like one in the shell.
 	xdebug_setup_env_vars( $stack_id, $target_path ?: '' );
 

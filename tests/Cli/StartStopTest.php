@@ -2,6 +2,8 @@
 
 namespace StellarWP\Slic\Test\Cli;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 class StartStopTest extends BaseTestCase {
 
 	public function test_start_does_not_switch_to_another_stack_when_its_own_is_stopped_while_it_runs(): void {
@@ -218,5 +220,35 @@ class StartStopTest extends BaseTestCase {
 			$output,
 			'The stop help should describe its purpose.'
 		);
+	}
+
+	public static function targetChangedAfterStartProvider(): array {
+		return [
+			'switched to a target on the default endpoint' => [ [ 'switch' ] ],
+			'the started target moved away'                => [ [ 'move alpha' ] ],
+			'switched, then the new target moved away'     => [ [ 'switch', 'move beta' ] ],
+		];
+	}
+
+	#[DataProvider( 'targetChangedAfterStartProvider' )]
+	public function test_stack_stop_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on( array $changes ): void {
+		$pluginsDir = $this->setUpPluginsDir( 'alpha' );
+		mkdir( $pluginsDir . '/beta' );
+		file_put_contents( $pluginsDir . '/beta/plugin.php', "<?php\n/**\n * Plugin Name: Beta\n */\n" );
+		file_put_contents( $pluginsDir . '/alpha/.env.slic.local', "DOCKER_CONTEXT=remote-box\n" );
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		$this->slicExec( 'start', $this->dockerMockEnv() );
+		foreach ( $changes as $change ) {
+			if ( 'switch' === $change ) {
+				$this->slicExec( 'use beta', $this->dockerMockEnv() );
+			} else {
+				$plugin = substr( $change, strlen( 'move ' ) );
+				rename( "{$pluginsDir}/{$plugin}", $this->createTempDir() . "/{$plugin}" );
+			}
+		}
+
+		$this->slicExec( 'stack stop', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'The stack should be brought down on the Docker endpoint its containers were started on.' );
 	}
 }

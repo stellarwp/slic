@@ -1099,6 +1099,36 @@ function slic_stacks_migrate_legacy() {
 }
 
 /**
+ * Returns the settings that choose the Docker endpoint a stack runs on.
+ *
+ * @return string[] The environment variable names.
+ */
+function slic_docker_endpoint_keys() {
+	return [ 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ];
+}
+
+/**
+ * Records in a stack's state file the Docker endpoint its containers are created on, so it is torn down there.
+ *
+ * @param string $stack_id The stack.
+ */
+function slic_stacks_record_docker_endpoint( $stack_id ) {
+	$state_file = slic_stacks_get_state_file( $stack_id );
+	if ( ! is_file( $state_file ) ) {
+		return;
+	}
+
+	$endpoint = [];
+	foreach ( slic_docker_endpoint_keys() as $key ) {
+		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
+	}
+
+	if ( array_intersect_assoc( $endpoint, read_env_file( $state_file ) ) !== $endpoint ) {
+		write_env_file( $state_file, $endpoint, true );
+	}
+}
+
+/**
  * Runs a callback in the environment slic runs a stack in, set up as setup_slic_env() does, then restores this one.
  *
  * The .env files load in setup_slic_env()'s order: the root `.env.slic` and `.env.slic.local`, the stack's run settings,
@@ -1145,7 +1175,7 @@ function slic_stacks_in_environment( array $stack_env, $stack_id, callable $call
 	} elseif ( is_file( $target_path . '/.env.slic.local' ) ) {
 		// Another checkout's file only says how to reach Docker: what slic runs, as PATH, the Docker binaries or the Docker
 		// config directory, whose plugins and hooks Docker runs, stays slic's own.
-		$docker_endpoint_keys = array_flip( [ 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH' ] );
+		$docker_endpoint_keys = array_flip( slic_docker_endpoint_keys() );
 		foreach ( array_intersect_key( read_env_file( $target_path . '/.env.slic.local' ), $docker_endpoint_keys ) as $key => $value ) {
 			putenv( "{$key}={$value}" );
 		}

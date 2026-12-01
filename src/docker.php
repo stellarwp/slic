@@ -63,6 +63,7 @@ function docker_compose( array $options = [], $stack_id = null ) {
 	}
 
 	return static function ( array $command = [] ) use ( $dc_bin, $options, $host_ip, $is_ci, $stack_id ) {
+		docker_compose_record_endpoint( $stack_id, array_merge( $options, $command ) );
 		$command = $dc_bin . ' ' . implode( ' ', $options ) . ' ' . implode( ' ', $command );
 
 		if ( ! empty( $host_ip ) ) {
@@ -85,6 +86,27 @@ function docker_compose( array $options = [], $stack_id = null ) {
 
 		return process( $command );
 	};
+}
+
+/**
+ * Records the Docker endpoint of a stack when a Compose command creates its containers: the stack is torn down there.
+ *
+ * @param string|null   $stack_id  The stack the command runs for. If null, the current stack.
+ * @param array<string> $arguments The Compose arguments: the `-p` and `-f` options slic passes, then the subcommand.
+ */
+function docker_compose_record_endpoint( $stack_id, array $arguments ) {
+	for ( $i = 0; in_array( $arguments[ $i ] ?? null, [ '-p', '-f' ], true ); $i += 2 ) {
+		// Skip each option with its value.
+	}
+
+	if ( ! in_array( $arguments[ $i ] ?? '', [ 'up', 'run' ], true ) ) {
+		return;
+	}
+
+	$stack_id = $stack_id ?: slic_current_stack();
+	if ( $stack_id ) {
+		slic_stacks_record_docker_endpoint( $stack_id );
+	}
 }
 
 /**
@@ -253,6 +275,7 @@ function docker_compose_process( array $options = [], $is_realtime = true, $stac
 			$command = array_unique( array_merge( [ $subcommand ], $var, $command ) );
 		}
 
+		docker_compose_record_endpoint( $stack_id, array_merge( $options, $command ) );
 		$command = docker_compose_bin() . ' ' . implode( ' ', $options ) . ' ' . implode( ' ', $command );
 
 		if ( ! empty( $host_ip ) ) {
