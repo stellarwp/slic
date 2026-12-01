@@ -39,7 +39,7 @@ $targets = $args( '...' );
 $wp_dir = root( '_wordpress' );
 if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
 	// The default WordPress directory is shared: removing it would pull it from under every other stack that mounts it.
-	$current_stack_id = slic_current_stack();
+	$current_stack_id = slic_loaded_stack();
 	$wp_dir_stacks    = [];
 	foreach ( array_keys( slic_stacks_list() ) as $other_stack_id ) {
 		$other_state_file = slic_stacks_get_state_file( $other_stack_id );
@@ -58,7 +58,7 @@ if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
 
 // A stack that cannot be brought down on its recorded endpoint may still run there: deleting its settings, the record with
 // them, or the files it mounts would leave those containers with no way back to them.
-$stack_id = slic_current_stack();
+$stack_id = slic_loaded_stack();
 $recorded = null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
 // The teardown, run quietly, refuses a Docker config directory slic uses only inside the stack: say so, not the endpoint advice.
 $config = null !== $stack_id ? slic_stack_docker_config_kept_inside( $stack_id ) : '';

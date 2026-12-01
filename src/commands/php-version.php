@@ -64,9 +64,9 @@ if ( in_array( $sub_command, [ 'set', 'reset' ] ) ) {
 	}
 }
 
-// Read .env.slic.run, then the current stack's settings over it, to get the runtime value.
+// Read .env.slic.run, then the settings of the stack slic loaded over it, to get the runtime value.
 $runtime_version = null;
-foreach ( [ root( '/.env.slic.run' ), get_stack_env_file( slic_current_stack() ) ] as $run_env_file ) {
+foreach ( [ root( '/.env.slic.run' ), get_stack_env_file( slic_loaded_stack() ) ] as $run_env_file ) {
 	if ( file_exists( $run_env_file ) ) {
 		$runtime_version = read_env_file( $run_env_file )['SLIC_PHP_VERSION'] ?? $runtime_version;
 	}

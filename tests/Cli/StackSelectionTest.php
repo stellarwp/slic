@@ -63,6 +63,34 @@ class StackSelectionTest extends BaseTestCase {
 		$this->assertStringNotContainsString( 'SLIC_PHP_VERSION=8.1', $this->stateFile( $other ), 'The PHP version should not be set on the stack the target names.' );
 	}
 
+	public function test_php_version_shows_the_version_of_the_stack_it_loaded_not_the_one_the_target_names(): void {
+		$other    = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		$stackDir = $this->setUpPluginsDir();
+		$stack    = realpath( $stackDir );
+		$this->slicExec( 'use test-plugin' );
+		file_put_contents( $this->stateFilePath( $stack ), "\nSLIC_PHP_VERSION=8.1\n", FILE_APPEND );
+		file_put_contents( $this->stateFilePath( $other ), "\nSLIC_PHP_VERSION=8.3\n", FILE_APPEND );
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "SLIC_STACK={$other}\n" );
+
+		$output = $this->slicExec( 'php-version' );
+
+		$this->assertStringContainsString( 'PHP version currently set to 8.1', $output, 'php-version should show the version of the stack it loaded.' . PHP_EOL . $output );
+		$this->assertStringNotContainsString( '8.3', $output, 'php-version should not read the stack the target names.' );
+	}
+
+	public function test_reset_resets_the_stack_it_loaded_not_the_one_the_target_names(): void {
+		$other    = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		$stackDir = $this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin' );
+		file_put_contents( $this->stateFilePath( $other ), "\nSLIC_PHP_VERSION=8.3\n", FILE_APPEND );
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "SLIC_STACK={$other}\n" );
+
+		$this->slicExec( 'reset', $this->dockerMockEnv() );
+
+		$this->assertFileExists( $this->stateFilePath( $other ), 'reset should not remove the settings of the stack the target names.' );
+		$this->assertStringContainsString( 'SLIC_PHP_VERSION=8.3', $this->stateFile( $other ) );
+	}
+
 	public function test_use_does_not_take_the_php_version_of_the_stack_the_target_names(): void {
 		$other    = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
 		$stackDir = $this->setUpPluginsDir( 'pa' );
