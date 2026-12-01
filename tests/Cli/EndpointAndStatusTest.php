@@ -45,6 +45,18 @@ class EndpointAndStatusTest extends BaseTestCase {
 		$this->slicExec( 'stop', $onA + $this->dockerMockEnv() );
 	}
 
+	public function test_a_stack_started_through_a_compose_command_naming_a_context_is_stopped_there_without_that_command(): void {
+		$this->setUpPluginsDir();
+		// `docker --context qa-a compose` reaches qa-a even with DOCKER_HOST set: the explicit --context outranks it.
+		$hosts = [ 'DOCKER_HOST' => 'tcp://env-host:2375', 'SLIC_DOCKER_MOCK_CONTEXT_HOSTS' => 'qa-a=unix:///a.sock' ];
+		$this->slicExec( 'start', $hosts + [ 'SLIC_DOCKER_COMPOSE_BIN' => $this->dockerMockEnv()['SLIC_DOCKER_BIN'] . ' --context qa-a compose' ] + $this->dockerMockEnv() );
+
+		// Stopped with the plain Compose command, DOCKER_HOST still set: the containers are on qa-a, not on that host.
+		$this->slicExec( 'stop', $hosts + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT', 'DOCKER_HOST' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\] \[DOCKER_HOST=\]$#', 'The stack should be brought down on the context its Compose command named.' );
+	}
+
 	/**
 	 * A docker that, called with `--context remote-qa`, reports a running stack, and otherwise reports none.
 	 */

@@ -1172,6 +1172,13 @@ function slic_docker_current_endpoint() {
 	}
 	$endpoint['SLIC_STARTED_DOCKER_CONFIG'] = slic_docker_config_dir( $endpoint['SLIC_STARTED_DOCKER_CONFIG'] );
 
+	// A `--context` the Compose command passes outranks DOCKER_HOST: that context, not the host, is where the containers go,
+	// so teardown must reach it even when it runs without that Compose command.
+	$compose_names_context = (bool) preg_grep( '/^(--context(=|$)|-c)/', docker_binary_argv() );
+	if ( $compose_names_context ) {
+		$endpoint['SLIC_STARTED_DOCKER_HOST'] = '';
+	}
+
 	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves,
 	// through the `docker --context <name>` a Compose command such as `docker --context <name> compose` runs on.
 	$docker = docker_command();
@@ -1184,9 +1191,8 @@ function slic_docker_current_endpoint() {
 	}
 
 	// `docker context update` can point a context at another daemon: the host it points at names the endpoint too.
-	// A `--context` the Compose command passes outranks DOCKER_HOST.
 	$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = $endpoint['SLIC_STARTED_DOCKER_HOST'];
-	if ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] || preg_grep( '/^(--context(=|$)|-c)/', docker_binary_argv() ) ) {
+	if ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] ) {
 		exec( $docker . ' context inspect ' . escapeshellarg( $endpoint['SLIC_STARTED_DOCKER_CONTEXT'] ) . ' --format ' . escapeshellarg( '{{.Endpoints.docker.Host}}' ) . ' 2>/dev/null', $host, $status );
 		$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = 0 === $status ? trim( $host[0] ?? '' ) : '';
 		if ( '' === $endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ) {
