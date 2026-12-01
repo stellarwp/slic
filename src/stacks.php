@@ -1124,7 +1124,11 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 	}
 
 	$endpoint = slic_docker_current_endpoint();
-	$current  = $endpoint;
+	if ( null === $endpoint ) {
+		echo magenta( 'slic could not tell which Docker endpoint this command would use: `docker context show` failed or printed nothing, and no DOCKER_HOST is set. Check that `docker context show` prints the context you mean to use, then run the command again.' . PHP_EOL );
+		exit( 1 );
+	}
+	$current = $endpoint;
 	if ( $recorded && ! isset( $recorded['SLIC_STARTED_DOCKER_CONFIG'] ) ) {
 		// Earlier 3.0.0 builds recorded the raw variables, with no Docker config directory: compare such a record with them.
 		$current = [];
@@ -1150,8 +1154,9 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 /**
  * Returns the Docker endpoint Compose would use now, keyed as slic records it.
  *
- * @return array<string,string> DOCKER_HOST and its TLS settings, the Docker config directory, empty for the default one, and
- *                              the context Docker resolves, keyed `SLIC_STARTED_<setting>`.
+ * @return array<string,string>|null DOCKER_HOST and its TLS settings, the Docker config directory, empty for the default
+ *                                   one, and the context Docker resolves, keyed `SLIC_STARTED_<setting>`; null when Docker
+ *                                   does not say which context it resolves and no DOCKER_HOST is set.
  */
 function slic_docker_current_endpoint() {
 	$endpoint = [];
@@ -1167,6 +1172,9 @@ function slic_docker_current_endpoint() {
 	exec( $docker . ' context show 2>/dev/null', $output, $status );
 	if ( 0 === $status && '' !== trim( $output[0] ?? '' ) ) {
 		$endpoint['SLIC_STARTED_DOCKER_CONTEXT'] = trim( $output[0] );
+	} elseif ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] ) {
+		// Neither a context nor a host names the endpoint.
+		return null;
 	}
 	ksort( $endpoint );
 

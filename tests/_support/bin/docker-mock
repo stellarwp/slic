@@ -29,6 +29,10 @@ if [ -n "${SLIC_DOCKER_MOCK_MISSING_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "
 	echo "context \"$DOCKER_CONTEXT\" does not exist" >&2
 	exit 1
 fi
+# When SLIC_DOCKER_MOCK_FAIL is set, a call whose arguments match that regular expression fails, `context show` among them.
+if [ -n "${SLIC_DOCKER_MOCK_FAIL:-}" ] && [[ "$*" =~ $SLIC_DOCKER_MOCK_FAIL ]]; then
+	exit 1
+fi
 # `context show` prints the context Docker resolves: DOCKER_CONTEXT, else SLIC_DOCKER_MOCK_CURRENT_CONTEXT, standing for the
 # current context of the Docker config, as `docker context use` sets it, else `default`. It reads the local config only.
 # A leading `--context <name>`, as a `docker --context <name> compose` Compose command keeps, resolves that context.
@@ -44,10 +48,6 @@ fi
 # daemon is not running.
 if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ]; then
 	echo "Cannot connect to the Docker daemon" >&2
-	exit 1
-fi
-# When SLIC_DOCKER_MOCK_FAIL is set, a call whose arguments match that regular expression fails.
-if [ -n "${SLIC_DOCKER_MOCK_FAIL:-}" ] && [[ "$*" =~ $SLIC_DOCKER_MOCK_FAIL ]]; then
 	exit 1
 fi
 # Container ID lookups, as `docker ps --format '{{.ID}}'`, find one running container.

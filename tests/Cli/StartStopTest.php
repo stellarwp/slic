@@ -419,6 +419,23 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONFIG=' . preg_quote( $configDir, '#' ) . '\]$#', 'From outside the stack, it should be brought down with a Docker config directory outside every checkout.' );
 	}
 
+	public function test_a_stack_is_not_started_when_slic_cannot_tell_which_docker_endpoint_it_would_use(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		$noContext  = [ 'SLIC_DOCKER_MOCK_FAIL' => 'context show' ];
+
+		$output = $this->slicExec( 'start; echo "exit=$?"', $noContext + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# up #', 'The stack should not be started on a Docker endpoint slic cannot tell.' . PHP_EOL . $output, false );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'A refused start should fail.' );
+		$this->assertStringContainsString( 'docker context show', $output, 'slic should say how to check the Docker endpoint.' );
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		$this->assertStringNotContainsString( 'SLIC_STARTED_', (string) @file_get_contents( $stateFile ), 'No Docker endpoint should be recorded.' );
+
+		$this->slicExec( 'stop', $noContext + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# down #', 'The stack should still be brought down.' );
+	}
+
 	public function test_a_stack_started_on_a_docker_host_is_brought_down_on_that_host_without_a_context(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'start', [ 'DOCKER_HOST' => 'tcp://qa-box:2375' ] + $this->dockerMockEnv() );
