@@ -2012,12 +2012,32 @@ class WorktreeTest extends BaseTestCase {
 			$envString .= $key . '=' . escapeshellarg( $value ) . ' ';
 		}
 
-		// Type the answers once slic asks, for at most 10 seconds: script drops what arrives before the terminal is set up.
 		$outputFile = $this->createTempDir() . '/terminal-output';
-		$waitForPrompt = 'i=0; while ! grep -q "\[y/N\]" ' . escapeshellarg( $outputFile ) . ' 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done';
-		shell_exec( '{ ' . $waitForPrompt . '; ' . $beforeAnswer . '; printf %s ' . escapeshellarg( $input ) . '; } | ' . $envString . $inTerminal . ' > ' . escapeshellarg( $outputFile ) . ' 2>&1' );
+		$process    = proc_open( $envString . $inTerminal . ' > ' . escapeshellarg( $outputFile ) . ' 2>&1', [ 0 => [ 'pipe', 'r' ] ], $pipes );
+		$output     = static fn(): string => (string) @file_get_contents( $outputFile );
+		// Polls for at most 10 seconds, and stops as soon as slic exits.
+		$waitUntil = static function ( callable $done ) use ( $process ): void {
+			for ( $i = 0; $i < 100 && proc_get_status( $process )['running'] && ! $done(); $i++ ) {
+				usleep( 100000 );
+			}
+		};
 
-		return (string) file_get_contents( $outputFile );
+		// Type the answers once slic asks: script drops what arrives before the terminal is set up.
+		$waitUntil( static fn(): bool => str_contains( $output(), '[y/N]' ) );
+		if ( proc_get_status( $process )['running'] ) {
+			shell_exec( $beforeAnswer );
+			fwrite( $pipes[0], $input );
+			// Closing the input makes script send end-of-input, which can reach slic before the answer: wait for the answer to be echoed after the last prompt.
+			$waitUntil( static function () use ( $output ): bool {
+				$text = $output();
+
+				return str_contains( substr( $text, (int) strrpos( $text, '[y/N]' ) ), "\n" );
+			} );
+		}
+		fclose( $pipes[0] );
+		proc_close( $process );
+
+		return $output();
 	}
 
 	/**
