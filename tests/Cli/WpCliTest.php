@@ -85,13 +85,14 @@ class WpCliTest extends BaseTestCase {
 
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
 
-		$output = $this->slicExec( 'site-cli plugin list', $this->dockerMockEnv() );
+		$output = $this->slicExec( 'site-cli plugin list', $this->dockerMockLogEnv() );
 
 		$this->assertStringNotContainsString(
 			'Unknown command',
 			$output,
 			'The site-cli command should not produce an unknown command error.'
 		);
+		$this->assertDockerCalled( '/ slic bash -c wp --allow-root plugin list$/', 'The site-cli command should pass its arguments to wp-cli.' );
 	}
 
 	public function test_site_cli_install_decline_exits_without_running(): void {

@@ -200,7 +200,11 @@ class MigrationTest extends BaseTestCase {
 		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0' ] + $this->dockerMockEnv() as $key => $value ) {
 			$env .= $key . '=' . escapeshellarg( $value ) . ' ';
 		}
-		shell_exec( 'ulimit -f 4; ' . $env . 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' stack list </dev/null >/dev/null 2>&1' );
+		$status = shell_exec( 'ulimit -f 4; ' . $env . 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' stack list </dev/null >/dev/null 2>&1; echo $?' );
+
+		$this->assertNotSame( '0', trim( (string) $status ), 'The file size limit should have stopped the first run.' );
+		$this->assertFileDoesNotExist( $runFile . '.backup', 'The first run should have been stopped before the backup was in place.' );
+		$this->assertLessThan( strlen( $original ), (int) @filesize( $runFile . '.backup.tmp' ), 'The first run should have been stopped partway through copying the backup.' );
 
 		$retry = $this->slicExec( 'stack list', $this->dockerMockEnv() );
 
@@ -210,6 +214,10 @@ class MigrationTest extends BaseTestCase {
 	}
 
 	public function test_a_migration_that_cannot_rewrite_the_2x_file_registers_nothing_and_retries(): void {
+		// Root writes a read-only file, and nothing else fails this write alone: a directory in its place is read first and fails earlier.
+		if ( 0 === posix_geteuid() ) {
+			$this->markTestSkipped( 'Running as root, which can write the read-only 2.x file this test needs the rewrite to fail on.' );
+		}
 		$runFile = self::slicRoot() . '/.env.slic.run';
 		chmod( $runFile, 0444 );
 

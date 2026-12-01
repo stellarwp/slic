@@ -100,7 +100,7 @@ abstract class BaseTestCase extends TestCase {
 		}
 
 		// Remove any temporary directories created during the test.
-		foreach ( $this->tempDirs as $dir ) {
+		foreach ( array_unique( array_merge( $this->tempDirs, Directory::takeCreatedTemps() ) ) as $dir ) {
 			if ( is_dir( $dir ) ) {
 				$this->removeDirectory( $dir );
 			}

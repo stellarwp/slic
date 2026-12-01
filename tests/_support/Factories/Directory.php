@@ -8,6 +8,13 @@ class Directory {
 	private string $absolutePath;
 
 	/**
+	 * The top-level temp directories `createTemp` made, for the test case to remove.
+	 *
+	 * @var string[]
+	 */
+	private static array $createdTemps = [];
+
+	/**
 	 * Directory constructor; it will create the directory as side-effect.
 	 *
 	 * since TBD
@@ -41,8 +48,28 @@ class Directory {
 	public static function createTemp( ?string $path = null ): self {
 		$path         ??= '/slic-test-plugins-dir-' . uniqid( '', true );
 		$absolutePath = sys_get_temp_dir() . '/' . ltrim( $path, '/' );
+		$directory    = new self( $absolutePath );
 
-		return new self( $absolutePath );
+		// The first segment: a nested path creates its parents too, and they are as much the test's. Only a real folder
+		// name is recorded: an empty segment, `.` or `..` would make the cleanup remove the temp directory or its parent.
+		$top = explode( '/', ltrim( $path, '/' ) )[0];
+		if ( ! in_array( $top, [ '', '.', '..' ], true ) ) {
+			self::$createdTemps[] = sys_get_temp_dir() . '/' . $top;
+		}
+
+		return $directory;
+	}
+
+	/**
+	 * Returns the temp directories `createTemp` made since the last call, and forgets them.
+	 *
+	 * @return string[] The absolute paths of the directories.
+	 */
+	public static function takeCreatedTemps(): array {
+		$created            = self::$createdTemps;
+		self::$createdTemps = [];
+
+		return $created;
 	}
 
 	/**

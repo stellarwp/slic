@@ -14,7 +14,13 @@ class StartStopTest extends BaseTestCase {
 		// The mock holds `start` at its first `ps` until the test has stopped the stack from another slic.
 		$env   = [ 'SLIC_DOCKER_MOCK_WAIT' => ' ps', 'SLIC_DOCKER_MOCK_WAIT_FILE' => $tmp . '/release' ] + $log;
 
-		$pid = (int) $this->slicExec( 'start > ' . escapeshellarg( $tmp . '/start.out' ) . ' 2>&1 & echo $!', $env );
+		// Run in the background by hand: slicExec cannot record the exit status of a command it does not wait for.
+		$command = '';
+		foreach ( [ 'NO_COLOR' => '1', 'SLIC_INTERACTIVE' => '0' ] + $env as $key => $value ) {
+			$command .= $key . '=' . escapeshellarg( $value ) . ' ';
+		}
+		$command .= 'php ' . escapeshellarg( self::slicRoot() . '/slic.php' ) . ' start; echo $? > ' . escapeshellarg( $tmp . '/start.status' );
+		$pid      = (int) shell_exec( '{ ' . $command . '; } > ' . escapeshellarg( $tmp . '/start.out' ) . ' 2>&1 </dev/null & echo $!' );
 		try {
 			for ( $i = 0; $i < 50 && ! preg_grep( '/ ps/', (array) @file( $log['SLIC_DOCKER_MOCK_LOG'] ) ); $i++ ) {
 				usleep( 100000 );
@@ -35,6 +41,7 @@ class StartStopTest extends BaseTestCase {
 		);
 		$this->assertStringNotContainsString( 'All containers are running', $output );
 		$this->assertStringContainsString( 'no longer registered', $output );
+		$this->assertSame( "1\n", (string) @file_get_contents( $tmp . '/start.status' ), 'start should exit with an error once its stack is stopped.' );
 	}
 
 	public function test_start_runs_without_error(): void {

@@ -75,7 +75,7 @@ class StackPortsTest extends BaseTestCase {
 			$output,
 			'A running stack should report the ports of the services that are running.'
 		);
-		$this->assertStringNotContainsString( 'Warning', $output, 'A service without a container should not produce PHP notices.' );
+		$this->assertDoesNotMatchRegularExpression( '/^(PHP )?(Warning|Notice|Deprecated|Fatal error):/m', $output, 'A service without a container should not produce PHP errors.' );
 	}
 
 	public static function loopbackHostProvider(): array {
