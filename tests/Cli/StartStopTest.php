@@ -430,6 +430,24 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# up -d redis$#', 'On the recorded endpoint, a Compose command should run.' );
 	}
 
+	public function test_reset_deletes_nothing_while_the_stack_cannot_be_brought_down_where_it_was_started(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+		$wpDir = self::slicRoot() . '/_wordpress';
+		$this->assertDirectoryExists( $wpDir );
+		$down = [ 'SLIC_DOCKER_MOCK_DOWN_CONTEXT' => 'remote-box' ];
+
+		$output = $this->slicExec( 'reset wp; echo "exit=$?"', $down + $this->dockerMockEnv() );
+
+		$this->assertStringNotContainsString( 'exit=0', $output, 'reset should fail while the stack could not be brought down where it was started.' );
+		$this->assertStringContainsString( 'slic stop --forget-endpoint', $output, 'reset should say how to proceed.' );
+		$this->assertDirectoryExists( $wpDir, 'reset wp should not remove the WordPress directory.' );
+		$this->assertStringContainsString( 'Target: beta', $this->slicExec( 'stack list', $this->dockerMockEnv() ), 'reset should keep the stack settings.' );
+
+		$this->slicExec( 'start', $down + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# up #', 'reset should keep the recorded endpoint: the stack should not start on another.', false );
+	}
+
 	public function test_reset_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 

@@ -56,7 +56,14 @@ if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
 	}
 }
 
-quietly_tear_down_stack();
+// A stack that cannot be brought down on its recorded endpoint may still run there: deleting its settings, the record with
+// them, or the files it mounts would leave those containers with no way back to them.
+$stack_id = slic_current_stack();
+$recorded = null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
+if ( 0 !== quietly_tear_down_stack() && $recorded ) {
+	echo magenta( 'Nothing was reset: this stack could not be brought down on the Docker endpoint it was started on (' . slic_stacks_describe_docker_endpoint( $recorded ) . '), so its containers and volumes may still be there. ' . slic_stacks_docker_endpoint_advice() . ' Then run `slic reset` again.' . PHP_EOL );
+	exit( 1 );
+}
 
 $run_settings_file = root( '/.env.slic.run' );
 echo "Removing {$run_settings_file} ... ";
@@ -65,7 +72,6 @@ echo ( ! file_exists( $run_settings_file ) || unlink( $run_settings_file ) ) ?
 	: magenta( 'fail, remove it manually' );
 echo PHP_EOL;
 
-$stack_id = slic_current_stack();
 if ( null !== $stack_id ) {
 	$stack_state_file = slic_stacks_get_state_file( $stack_id );
 	$stack            = slic_stacks_get( $stack_id );
