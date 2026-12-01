@@ -36,6 +36,26 @@ if ( $is_help ) {
 
 $targets = $args( '...' );
 
+$wp_dir = root( '_wordpress' );
+if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
+	// The default WordPress directory is shared: removing it would pull it from under every other stack that mounts it.
+	$current_stack_id = slic_current_stack();
+	$wp_dir_stacks    = [];
+	foreach ( array_keys( slic_stacks_list() ) as $other_stack_id ) {
+		$other_state_file = slic_stacks_get_state_file( $other_stack_id );
+		$other_wp_dir     = ( is_file( $other_state_file ) ? read_env_file( $other_state_file )['SLIC_WP_DIR'] ?? '' : '' ) ?: './_wordpress';
+		if ( $other_stack_id !== $current_stack_id && in_array( $other_wp_dir, [ './_wordpress', $wp_dir ], true ) ) {
+			$wp_dir_stacks[] = $other_stack_id;
+		}
+	}
+
+	if ( $wp_dir_stacks ) {
+		echo magenta( "The WordPress directory {$wp_dir} is used by other stacks; stop them with 'slic stack stop <stack>' first:" . PHP_EOL );
+		echo '  ' . implode( PHP_EOL . '  ', $wp_dir_stacks ) . PHP_EOL;
+		exit( 1 );
+	}
+}
+
 quietly_tear_down_stack();
 
 $run_settings_file = root( '/.env.slic.run' );
@@ -78,14 +98,8 @@ echo ( ! is_dir( $cache_dir ) || rrmdir( $cache_dir ) ) ?
 	: magenta( 'fail, remove it manually' );
 echo PHP_EOL;
 
-$wp_dir = root( '_wordpress' );
 if ( in_array( 'wp', $targets, true ) && is_dir( $wp_dir ) ) {
-	/*
-	 * The stack will lock bound files if running, tear it down to unlock them.
-	 */
-	echo 'Tearing down the stack ... ';
-	echo light_cyan('done'), PHP_EOL;
-
+	// The stack, which would lock the files it mounts, was torn down above.
 	echo "Removing the WordPress directory $wp_dir ... ";
 	echo ! is_dir( $wp_dir ) || rrmdir( $wp_dir ) ?
 		light_cyan( 'done' )

@@ -40,6 +40,29 @@ class ResetTest extends BaseTestCase {
 		);
 	}
 
+	public function test_reset_wp_keeps_the_wordpress_directory_another_stack_uses(): void {
+		$other = realpath( $this->setUpPluginsDir() );
+		$this->setUpPluginsDir();
+		$wpDir = self::slicRoot() . '/_wordpress';
+
+		$output = $this->slicExec( 'reset wp; echo "exit:$?"', $this->dockerMockEnv() );
+
+		$this->assertDirectoryExists( $wpDir, 'reset wp should not remove the WordPress directory another stack uses.' . PHP_EOL . $output );
+		$this->assertStringNotContainsString( 'exit:0', $output, 'reset wp should fail when another stack uses the WordPress directory.' );
+		$this->assertStringContainsString( $other, $output, 'reset wp should name the stack that uses the WordPress directory.' );
+	}
+
+	public function test_reset_wp_removes_the_wordpress_directory_only_the_current_stack_uses(): void {
+		$this->setUpPluginsDir();
+		$wpDir = self::slicRoot() . '/_wordpress';
+		$this->assertDirectoryExists( $wpDir );
+
+		$output = $this->slicExec( 'reset wp; echo "exit:$?"', $this->dockerMockEnv() );
+
+		$this->assertDirectoryDoesNotExist( $wpDir, 'reset wp should remove the WordPress directory.' . PHP_EOL . $output );
+		$this->assertStringContainsString( 'exit:0', $output );
+	}
+
 	public function test_reset_restores_default_php_version(): void {
 		$this->setUpPluginsDir();
 
