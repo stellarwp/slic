@@ -65,6 +65,31 @@ class InitTest extends BaseTestCase {
 		$this->assertSame( [], $written, 'init should not write into a plugin before it knows the stack.' );
 	}
 
+	public function test_init_without_building_finishes_with_stacks_and_none_selected(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$this->setUpPluginsDir();
+		$this->setUpPluginsDir();
+		$pluginDir = self::slicRoot() . '/_plugins/alpha';
+		mkdir( $pluginDir, 0777, true );
+		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Alpha\n*/" );
+		$localEnv = self::slicRoot() . '/.env.slic.local';
+		$saved    = is_file( $localEnv ) ? file_get_contents( $localEnv ) : null;
+		file_put_contents( $localEnv, "SLIC_BUILD_PROMPT=0\n", FILE_APPEND );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'init alpha; echo "exit=$?"', $this->gitMockEnv() );
+			$written = array_values( array_diff( scandir( $pluginDir ), [ '.', '..', 'plugin.php' ] ) );
+		} finally {
+			null === $saved ? unlink( $localEnv ) : file_put_contents( $localEnv, $saved );
+			exec( 'rm -rf ' . escapeshellarg( $pluginDir ) );
+		}
+
+		$this->assertStringContainsString( 'Finished initializing alpha', $output, 'Without building, init needs no stack.' );
+		$this->assertStringContainsString( 'exit=0', $output );
+		$this->assertSame( [ '.env.testing.slic', 'codeception.slic.yml' ], $written );
+	}
+
 	public function test_init_nonexistent_plugin_shows_error(): void {
 		$this->setUpPluginsDir();
 

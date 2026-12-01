@@ -52,7 +52,10 @@ if ( empty( $plugin ) ) {
 if ( 0 === slic_stacks_count() && getenv( 'SLIC_BUILD_PROMPT' ) ) {
 	slic_create_first_stack( $cli_name );
 }
-$stack_id = slic_stacks_count() ? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." ) : null;
+// Only the build switches the stack's target: without it, init needs no stack.
+$stack_id = slic_stacks_count() && getenv( 'SLIC_BUILD_PROMPT' )
+	? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." )
+	: slic_current_stack();
 
 // A worktree stack's target is its worktree, which stays on the branch it was registered with.
 if ( null !== $branch && $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
