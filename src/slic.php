@@ -337,6 +337,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	if ( file_exists( $root_dir . '/.env.slic.local' ) ) {
 		load_env_file( $root_dir . '/.env.slic.local' );
 	}
+	$host_env = getenv();
 
 	$configured_mounts = [];
 	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
@@ -359,8 +360,13 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		require_once __DIR__ . '/stacks.php';
 	}
 
+	$outside_stack = false;
 	if ( ! $stack_id ) {
-		$stack_id = slic_current_stack();
+		global $SLIC_STACK_OVERRIDE;
+		$explicit_stack = ! empty( $SLIC_STACK_OVERRIDE ) || getenv( 'SLIC_STACK' );
+		$stack_id       = slic_current_stack();
+		// The only registered stack is used from anywhere: from outside it, its target's files do not choose host executables.
+		$outside_stack = $stack_id && ! $explicit_stack && null === slic_stacks_resolve_from_cwd();
 	}
 
 	if ( $stack_id ) {
@@ -415,6 +421,12 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
 			load_env_file( $target_path . '/.env.slic.local' );
+		}
+	}
+
+	if ( $outside_stack ) {
+		foreach ( array_filter( array_keys( getenv() + $host_env ), __NAMESPACE__ . '\\slic_is_host_executable_setting' ) as $key ) {
+			putenv( isset( $host_env[ $key ] ) ? "{$key}={$host_env[ $key ]}" : $key );
 		}
 	}
 
@@ -2080,7 +2092,13 @@ function maybe_prompt_for_repo_update() {
 		$current_dir = getcwd();
 		chdir( SLIC_ROOT_DIR );
 
-		$tags = explode( "\n", shell_exec( 'git ls-remote --tags origin' ) );
+		// Run the git on the PATH slic started with, not one a stack's files set.
+		$git  = proc_open( 'git ls-remote --tags origin', [ 1 => [ 'pipe', 'w' ] ], $pipes, null, slic_initial_environment() );
+		$tags = explode( "\n", is_resource( $git ) ? (string) stream_get_contents( $pipes[1] ) : '' );
+		if ( is_resource( $git ) ) {
+			fclose( $pipes[1] );
+			proc_close( $git );
+		}
 
 		chdir( $current_dir );
 

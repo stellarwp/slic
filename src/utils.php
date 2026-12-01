@@ -774,6 +774,18 @@ function slic_initial_environment() {
 }
 
 /**
+ * Whether a setting chooses the executables slic, or the programs it runs, start on the host: PATH, the Docker binaries,
+ * the Docker config directory, whose plugins and hooks Docker runs, the dynamic loader, shell startup and git settings.
+ *
+ * @param string $key The environment variable name.
+ *
+ * @return bool Whether the setting chooses host executables.
+ */
+function slic_is_host_executable_setting( $key ) {
+	return 1 === preg_match( '/^(PATH|SLIC_DOCKER_BIN|SLIC_DOCKER_COMPOSE_BIN|DOCKER_CONFIG|BASH_ENV|ENV|LD_.*|DYLD_.*|GIT_.*)$/', $key );
+}
+
+/**
  * Puts back the environment slic started with, so no setting loaded since then carries over.
  */
 function slic_restore_initial_environment() {

@@ -150,6 +150,70 @@ class StackTest extends BaseTestCase {
 		$this->assertFileDoesNotExist( $marker, "Listing the only stack from outside it should not run an executable on a PATH its target file sets." );
 	}
 
+	public function test_the_only_stack_used_from_outside_it_does_not_run_an_executable_found_on_a_path_its_target_sets(): void {
+		[ $binDir, $marker ] = $this->createMarkerExecutables();
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( "{$binDir}/git", 0755 );
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "PATH={$binDir}:" . getenv( 'PATH' ) . "\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+		$remoteVersionFile = self::slicRoot() . '/.remote-version';
+		$remoteVersion     = file_get_contents( $remoteVersionFile );
+
+		try {
+			foreach ( [ 'stack list', 'stack info' ] as $command ) {
+				// A stale update check runs `git ls-remote`.
+				file_put_contents( $remoteVersionFile, '2000-01-01:0.0.0' );
+				@unlink( $marker );
+
+				$this->slicExec( $command, $this->dockerMockEnv() );
+
+				$this->assertFileDoesNotExist( $marker, "`slic {$command}` from outside the only stack should not run an executable on a PATH its target file sets." );
+			}
+		} finally {
+			file_put_contents( $remoteVersionFile, $remoteVersion );
+		}
+	}
+
+	public function test_the_update_check_does_not_run_a_git_found_on_a_path_the_target_sets(): void {
+		$marker = $this->createTempDir() . '/ran';
+		$binDir = $this->createTempDir();
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( "{$binDir}/git", 0755 );
+		$stackDir = $this->setUpPluginsDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "PATH={$binDir}:" . getenv( 'PATH' ) . "\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$remoteVersionFile = self::slicRoot() . '/.remote-version';
+		$remoteVersion     = file_get_contents( $remoteVersionFile );
+		file_put_contents( $remoteVersionFile, '2000-01-01:0.0.0' );
+
+		try {
+			$this->slicExec( 'ps', $this->dockerMockEnv() );
+		} finally {
+			file_put_contents( $remoteVersionFile, $remoteVersion );
+		}
+
+		$this->assertFileDoesNotExist( $marker, 'The update check should run the git on the PATH slic started with.' );
+	}
+
+	public function test_the_only_stack_used_from_outside_it_keeps_its_targets_other_settings(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		$binDir   = $this->createTempDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "SLIC_PHP_VERSION=8.1\nPATH={$binDir}:" . getenv( 'PATH' ) . "\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$this->slicExec( 'ps', $this->dockerMockLogEnv( [ 'PATH' ] ) );
+		$this->assertDockerCalled( '# ps \[PATH=' . preg_quote( $binDir, '#' ) . ':#', 'Inside the stack, the PATH its target sets should apply.' );
+
+		chdir( $this->createTempDir() );
+		$this->slicExec( 'ps', $this->dockerMockLogEnv( [ 'SLIC_PHP_VERSION', 'PATH' ] ) );
+		$this->assertDockerCalled( '# ps \[SLIC_PHP_VERSION=8\.1\]#', 'Outside the only stack, the PHP version its target sets should still apply.' );
+		$this->assertDockerCalled( '# ps .*\[PATH=' . preg_quote( $binDir, '#' ) . ':#', 'Outside the only stack, the PATH its target sets should not apply.', false );
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';
