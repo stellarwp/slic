@@ -166,12 +166,18 @@ abstract class BaseTestCase extends TestCase {
 			$output = stream_get_contents( $pipes[1] );
 			fclose( $pipes[1] );
 			proc_close( $process );
+			// slic changed files in another process: on Linux PHP would otherwise report what it cached before, as a directory slic removed.
+			clearstatcache( true );
 
 			return (string) $output;
 		}
 
 		// Close stdin to prevent interactive prompts from blocking, and redirect stderr to stdout.
-		return (string) shell_exec( $commandString . ' </dev/null 2>&1' );
+		$output = (string) shell_exec( $commandString . ' </dev/null 2>&1' );
+		// slic changed files in another process: on Linux PHP would otherwise report what it cached before, as a directory slic removed.
+		clearstatcache( true );
+
+		return $output;
 	}
 
 	/**
