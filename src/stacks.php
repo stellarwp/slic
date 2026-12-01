@@ -1158,6 +1158,7 @@ function slic_docker_current_endpoint() {
 	foreach ( array_merge( slic_docker_endpoint_keys(), [ 'DOCKER_CONFIG' ] ) as $key ) {
 		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
 	}
+	$endpoint['SLIC_STARTED_DOCKER_CONFIG'] = slic_docker_config_dir( $endpoint['SLIC_STARTED_DOCKER_CONFIG'] );
 
 	// No variable shows the context `docker context use` stored in the Docker config: ask Docker which one it resolves,
 	// through the `docker --context <name>` a Compose command such as `docker --context <name> compose` runs on.
@@ -1224,7 +1225,26 @@ function slic_stacks_recorded_docker_endpoint( $stack_id ) {
 		$keys["SLIC_STARTED_{$key}"] = true;
 	}
 
-	return is_file( $state_file ) ? array_intersect_key( read_env_file( $state_file ), $keys ) : [];
+	$recorded = is_file( $state_file ) ? array_intersect_key( read_env_file( $state_file ), $keys ) : [];
+	if ( isset( $recorded['SLIC_STARTED_DOCKER_CONFIG'] ) ) {
+		$recorded['SLIC_STARTED_DOCKER_CONFIG'] = slic_docker_config_dir( $recorded['SLIC_STARTED_DOCKER_CONFIG'] );
+	}
+
+	return $recorded;
+}
+
+/**
+ * Returns a Docker config directory as one name for it: resolved when it exists, empty for Docker's default `~/.docker`.
+ *
+ * @param string $dir The DOCKER_CONFIG value; empty for the default directory.
+ *
+ * @return string The directory, or an empty string for the default one.
+ */
+function slic_docker_config_dir( $dir ) {
+	$dir     = '' === $dir ? '' : ( realpath( $dir ) ?: rtrim( $dir, '/' . DIRECTORY_SEPARATOR ) );
+	$default = getenv( 'HOME' ) . '/.docker';
+
+	return in_array( $dir, [ $default, realpath( $default ) ], true ) ? '' : $dir;
 }
 
 /**

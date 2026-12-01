@@ -539,4 +539,30 @@ class StartStopTest extends BaseTestCase {
 		$this->assertStringContainsString( 'exit=0', $output, 'A stack recorded by an earlier build should start on the same endpoint.' . PHP_EOL . $output );
 		$this->assertDockerCalled( '# up #', 'A stack recorded by an earlier build should start on the same endpoint.' );
 	}
+
+	public static function sameDockerConfigDirectoryProvider(): array {
+		return [
+			'with a trailing slash'          => [ '{dir}', '{dir}/' ],
+			'the default directory, named'   => [ '', '{home}/.docker' ],
+			'the default directory, unnamed' => [ '{home}/.docker', '' ],
+		];
+	}
+
+	#[DataProvider( 'sameDockerConfigDirectoryProvider' )]
+	public function test_a_docker_config_directory_named_another_way_is_the_same_docker_endpoint( string $startedWith, string $runWith ): void {
+		$this->setUpPluginsDir();
+		$dir     = $this->createTempDir();
+		$resolve = static function ( string $value ) use ( $dir ): array {
+			$value = str_replace( [ '{dir}', '{home}' ], [ $dir, (string) getenv( 'HOME' ) ], $value );
+
+			// An empty DOCKER_CONFIG is Docker's default directory, as when the variable is not set.
+			return [ 'DOCKER_CONFIG' => $value ];
+		};
+		$this->slicExec( 'start', $resolve( $startedWith ) + $this->dockerMockEnv() );
+
+		$output = $this->slicExec( 'dc up -d; echo "exit=$?"', $resolve( $runWith ) + $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'The same Docker config directory named another way should be the same endpoint.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '# up -d$#', 'The same Docker config directory named another way should be the same endpoint.' );
+	}
 }
