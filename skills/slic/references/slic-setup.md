@@ -140,8 +140,11 @@ slic loads environment files in this order (later files override earlier ones):
 |-------|------|----------|---------|
 | 1 | `.env.slic` | slic repo root | Default configuration (version-controlled, do not edit) |
 | 2 | `.env.slic.local` | slic repo root | Machine-specific overrides for all projects |
-| 3 | `.env.slic.run` | slic repo root | Runtime state (set by slic commands, auto-generated) |
-| 4 | `.env.slic.local` | Target plugin/theme root | Project-specific overrides |
+| 3 | `.env.slic.run` | slic repo root | Runtime state shared by all stacks (set by slic commands, auto-generated) |
+| 4 | `.env.slic.run.<hash>` | slic repo root | The stack's own state: target, PHP version, Xdebug (auto-generated, one per stack) |
+| 5 | `.env.slic.local` | Target plugin/theme root | Project-specific overrides; see below for when it applies in full |
+
+The target's `.env.slic.local` applies in full only inside the stack: run from the stack's directory, or with `--stack`/`SLIC_STACK` naming it. Used from outside the stack (for example, the only registered stack run from elsewhere), slic applies only the settings it reads itself (the `SLIC_*` settings, ports, Xdebug, Docker endpoint, numeric `SLIC_UID`/`SLIC_GID`) and ignores the host directory settings (`SLIC_PLUGINS_DIR`, `SLIC_THEMES_DIR`, `SLIC_WP_DIR`, `COMPOSER_CACHE_DIR`, `SLIC_SCRIPTS` and the like), printing a notice that names them. The full list is `slic_target_settings_read_from_outside()` in `src/utils.php`.
 
 ### Key environment variables
 
