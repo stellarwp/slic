@@ -1989,7 +1989,7 @@ function build_command_pool( $base_command, array $command, array $sub_directori
 			slic_switch_target( $using );
 		}
 
-		exit( pcntl_exit( $status ) );
+		return $status;
 	};
 
 	$pool = [];

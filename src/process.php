@@ -276,7 +276,8 @@ function parallel_process( $pool ) {
 			}
 
 			if ( 0 === $pid ) {
-				$item['process']( $item['target'], $subnet );
+				// The child ends here with its command's status, which the parent collects.
+				exit( $item['process']( $item['target'], $subnet ) );
 			} else {
 				$process_children[] = $pid;
 			}
@@ -330,28 +331,6 @@ function get_status_of_forked_children( array $children = [] ) {
 			$status = $child_status;
 		}
 	}
-
-	return $status;
-}
-
-/**
- * A function that will `exit` or `return` the status depending on the current OS support of the Process Control
- * extension.
- *
- * The function will `exit` on OSes that do support the Process Control extension.
- * The function should be used anywhere an `exit` would be used with intention to end the execution of a child
- * process in the context of a `pcntl_fork` call.
- *
- * @param int|string $status The exit code or message.
- *
- * @return int|string The exit code or message when the host OS does not support the Process Control extension.
- */
-function pcntl_exit( $status ) {
-	/*
-	 * Temporarily commenting this out to avoid parallelization issues.
-	if ( function_exists( 'pcntl_fork' ) ) {
-		exit( $status );
-	}*/
 
 	return $status;
 }

@@ -75,5 +75,5 @@ if ( '--pretty' === end( $command ) ) {
 	$command = get_script_command( build_npm_script( $command ) );
 
 	$pool = build_command_pool( $command, [], [ 'common' ] );
-	execute_command_pool( $pool );
+	exit( execute_command_pool( $pool ) );
 }
