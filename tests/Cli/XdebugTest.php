@@ -351,4 +351,26 @@ class XdebugTest extends BaseTestCase {
 			'Running xdebug with no arguments should show the current XDebug status.'
 		);
 	}
+
+	public function test_an_xdebug_host_with_a_space_reaches_compose_whole_and_runs_nothing_else_on_linux(): void {
+		if ( 'Linux' !== PHP_OS_FAMILY ) {
+			$this->markTestSkipped( 'slic sets XDH for Compose on Linux only, from PHP_OS.' );
+		}
+		$marker  = $this->createTempDir() . '/ran';
+		$program = $this->createTempDir() . '/program';
+		file_put_contents( $program, "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( $program, 0755 );
+		$stackDir = $this->setUpPluginsDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "XDH=10.0.0.1 {$program}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		// Outside CI, with the host IP given, slic takes the Linux Xdebug host path without asking `ip route`.
+		$env = [ 'SLIC_HOST' => '172.17.0.1', 'CI' => '', 'TRAVIS_CI' => '', 'CONTINUOUS_INTEGRATION' => '', 'GITHUB_ACTION' => '' ];
+
+		foreach ( [ 'config' => '# config ', 'stop' => '# down ' ] as $command => $call ) {
+			$this->slicExec( $command, $env + $this->dockerMockLogEnv( [ 'XDH' ] ) );
+
+			$this->assertDockerCalled( $call . '.*\[XDH=10\.0\.0\.1 ' . preg_quote( $program, '#' ) . '\]#', "`slic {$command}` should pass the Xdebug host to Compose whole." );
+			$this->assertFileDoesNotExist( $marker, "`slic {$command}` should not run a program an Xdebug host names." );
+		}
+	}
 }

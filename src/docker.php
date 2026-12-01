@@ -67,8 +67,8 @@ function docker_compose( array $options = [], $stack_id = null ) {
 
 		if ( ! empty( $host_ip ) ) {
 			// Set the host IP address on Linux machines.
-			$xdebug_remote_host = (string) getenv( 'XDH' ) ?: host_ip();
-			$command            = 'XDH=' . $xdebug_remote_host . ' ' . $command;
+			// Set in the environment the command inherits: a host in a `KEY=value command` prefix could name another command.
+			putenv( 'XDH=' . ( (string) getenv( 'XDH' ) ?: host_ip() ) );
 		}
 
 		if ( ! empty( $stack_id ) ) {
@@ -257,8 +257,8 @@ function docker_compose_process( array $options = [], $is_realtime = true, $stac
 
 		if ( ! empty( $host_ip ) ) {
 			// Set the host IP address on Linux machines.
-			$xdebug_remote_host = (string) getenv( 'XDH' ) ?: host_ip();
-			$command            = 'XDH=' . $xdebug_remote_host . ' ' . $command;
+			// Set in the environment the command inherits: a host in a `KEY=value command` prefix could name another command.
+			putenv( 'XDH=' . ( (string) getenv( 'XDH' ) ?: host_ip() ) );
 		}
 
 		if ( ! empty( $stack_id ) ) {
