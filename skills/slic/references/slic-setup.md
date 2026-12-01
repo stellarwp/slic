@@ -61,7 +61,7 @@ slic use my-plugin
 slic use event-tickets/common
 ```
 
-This stores the target in `.env.slic.run` as the `SLIC_CURRENT_PROJECT` variable.
+This stores the target in the stack's own state file, `.env.slic.run.<hash>`, as the `SLIC_CURRENT_PROJECT` variable.
 
 ### Step 3: Initialize the target
 
