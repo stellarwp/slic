@@ -593,6 +593,17 @@ class CompletionTest extends BaseTestCase {
 		$this->assertSame( $zshrc, file_get_contents( $tempHome . '/.zshrc' ) );
 	}
 
+	public function test_completion_install_zsh_is_not_skipped_by_a_sibling_of_the_completions_directory(): void {
+		$tempHome = $this->createTempDir();
+		symlink( self::slicRoot(), $tempHome . '/slic' );
+		file_put_contents( $tempHome . '/.zshrc', "fpath=(~/slic/completions/zsh-old \$fpath)\n" );
+
+		$output = $this->slicExec( 'completion install zsh', [ 'HOME' => $tempHome, 'ZDOTDIR' => '' ], "yes\n" );
+
+		$this->assertStringContainsString( 'completions installed successfully', $output );
+		$this->assertStringContainsString( '# slic completions', file_get_contents( $tempHome . '/.zshrc' ) );
+	}
+
 	public function test_completion_install_bash_without_rc_files_writes_bashrc(): void {
 		$tempHome = $this->createTempDir();
 

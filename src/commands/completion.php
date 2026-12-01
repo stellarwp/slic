@@ -226,7 +226,7 @@ function is_installed( $shell ) {
 				}
 				// A manual install can name slic's directory from ~, $HOME or ${HOME}, or through a symlink.
 				$completions_dir = realpath( get_completions_dir() . '/zsh' );
-				preg_match_all( '#[^\s"\'()=]*completions/zsh\b#', $content, $paths );
+				preg_match_all( '#[^\s"\'()=]*completions/zsh(?![\w.-])#', $content, $paths );
 				foreach ( $paths[0] as $path ) {
 					foreach ( [ '~/', '$HOME/', '${HOME}/' ] as $prefix ) {
 						if ( strpos( $path, $prefix ) === 0 ) {
