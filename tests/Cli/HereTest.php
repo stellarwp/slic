@@ -76,6 +76,18 @@ class HereTest extends BaseTestCase {
 		$this->assertDockerCalled( '/ down /', 'here reset should stop the stack.' );
 	}
 
+	public function test_here_in_a_new_directory_does_not_create_the_default_directories_there(): void {
+		$this->setUpPluginsDir( 'plugin-one' );
+		$this->setUpPluginsDir( 'plugin-two' );
+		$pluginsDir              = realpath( Directory::createTemp()->createPlugin( 'new-plugin' )->getAbsolutePath() );
+		$this->createdStackIds[] = $pluginsDir;
+		chdir( $pluginsDir );
+
+		$output = $this->slicExec( 'here' );
+
+		$this->assertSame( [ 'new-plugin' ], array_values( array_diff( scandir( $pluginsDir ), [ '.', '..' ] ) ), 'here should not create the default directories in the new stack directory.' . PHP_EOL . $output );
+	}
+
 	public function test_here_rejects_an_argument_other_than_reset(): void {
 		$stack = realpath( $this->setUpPluginsDir() );
 

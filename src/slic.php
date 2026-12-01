@@ -470,11 +470,13 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	$wp_themes_dir = $wp_dir . '/wp-content/themes';
 
 	putenv( 'SLIC_WP_DIR=' . $wp_dir );
-	// A stack torn down after its directories moved or went away must not recreate them.
+	// A stack torn down after its directories moved or went away must not recreate them; with no stack selected while
+	// stacks exist, the relative defaults would be created in the working directory. A fresh install still creates them.
+	$keep_dirs   = $teardown || ( ! $stack_id && slic_stacks_count() > 0 );
 	$plugins_dir = getenv( 'SLIC_PLUGINS_DIR' ) ?: root( '_plugins' );
 	$themes_dir  = getenv( 'SLIC_THEMES_DIR' ) ?: $wp_themes_dir;
-	putenv( 'SLIC_PLUGINS_DIR=' . ( $teardown ? $plugins_dir : ensure_dir( $plugins_dir ) ) );
-	putenv( 'SLIC_THEMES_DIR=' . ( $teardown ? $themes_dir : ensure_dir( $themes_dir ) ) );
+	putenv( 'SLIC_PLUGINS_DIR=' . ( $keep_dirs ? $plugins_dir : ensure_dir( $plugins_dir ) ) );
+	putenv( 'SLIC_THEMES_DIR=' . ( $keep_dirs ? $themes_dir : ensure_dir( $themes_dir ) ) );
 	putenv( 'SLIC_CACHE=' . cache() );
 
 	if ( getenv( 'SLIC_CURRENT_PROJECT' ) && ! $skip_target ) {

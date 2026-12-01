@@ -7,6 +7,17 @@ use StellarWP\Slic\Test\Support\Factories\Directory;
 
 class StackTest extends BaseTestCase {
 
+	public function test_listing_stacks_from_outside_them_creates_no_directories_there(): void {
+		$this->setUpPluginsDir( 'plugin-one' );
+		$this->setUpPluginsDir( 'plugin-two' );
+		$cwd = $this->createTempDir();
+		chdir( $cwd );
+
+		$output = $this->slicExec( 'stack list' );
+
+		$this->assertSame( [], array_values( array_diff( scandir( $cwd ), [ '.', '..' ] ) ), 'stack list should create nothing in the working directory.' . PHP_EOL . $output );
+	}
+
 	public function test_stopping_another_stack_uses_its_php_version(): void {
 		$otherStack = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
 		$this->slicExec( 'php-version set 8.3 --skip-rebuild' );
