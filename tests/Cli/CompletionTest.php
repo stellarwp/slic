@@ -529,6 +529,18 @@ class CompletionTest extends BaseTestCase {
 		$this->assertStringContainsString( '# slic completions', file_get_contents( $tempHome . '/' . $rcFile ) );
 	}
 
+	public function test_completion_install_zsh_recognises_the_manual_install_the_completion_script_documents(): void {
+		$tempHome = $this->createTempDir();
+		// The lines the header of completions/zsh/_slic tells users to add, with slic's own path.
+		$zshrc = 'fpath=(' . realpath( self::slicRoot() ) . "/completions/zsh \$fpath)\nautoload -Uz compinit && compinit\n";
+		file_put_contents( $tempHome . '/.zshrc', $zshrc );
+
+		$output = $this->slicExec( 'completion install zsh', [ 'HOME' => $tempHome, 'ZDOTDIR' => '' ], "yes\n" );
+
+		$this->assertStringContainsString( 'appear to be already installed', $output );
+		$this->assertSame( $zshrc, file_get_contents( $tempHome . '/.zshrc' ) );
+	}
+
 	public function test_completion_install_bash_without_rc_files_writes_bashrc(): void {
 		$tempHome = $this->createTempDir();
 

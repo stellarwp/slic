@@ -221,7 +221,9 @@ function is_installed( $shell ) {
 			$file = ( getenv( 'ZDOTDIR' ) ?: $home ) . '/.zshrc';
 			if ( file_exists( $file ) ) {
 				$content = file_get_contents( $file );
-				return strpos( $content, '# slic completions' ) !== false || strpos( $content, 'completions/zsh/_slic' ) !== false;
+				return strpos( $content, '# slic completions' ) !== false
+					|| strpos( $content, 'completions/zsh/_slic' ) !== false
+					|| strpos( $content, get_completions_dir() . '/zsh' ) !== false;
 			}
 			return false;
 
