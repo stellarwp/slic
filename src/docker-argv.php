@@ -100,6 +100,7 @@ function run_docker_compose_argv( array $arguments, array $options, bool $realti
 		array_splice( $arguments, 1, 0, $flags[ $subcommand ] ?? [] );
 	}
 
+	docker_compose_check_endpoint( null, array_merge( $options, $arguments ) );
 	$command = array_merge( $prefix, $options, $arguments );
 
 	if ( ! $realtime ) {

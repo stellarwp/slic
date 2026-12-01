@@ -1110,16 +1110,19 @@ function slic_docker_endpoint_keys() {
 /**
  * Records in a stack's state file the Docker endpoint its containers are created on, so it is torn down there.
  *
+ * Exits if the stack's containers were created on another endpoint than the current one.
+ *
  * @param string $stack_id The stack.
+ * @param bool   $creates  Whether the command creates the stack's containers: only then is the endpoint recorded.
  */
-function slic_stacks_record_docker_endpoint( $stack_id ) {
+function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 	$state_file = slic_stacks_get_state_file( $stack_id );
-	if ( ! is_file( $state_file ) ) {
+	$recorded   = slic_stacks_recorded_docker_endpoint( $stack_id );
+	if ( ! is_file( $state_file ) || ( ! $recorded && ! $creates ) ) {
 		return;
 	}
 
 	$endpoint = slic_docker_current_endpoint();
-	$recorded = slic_stacks_recorded_docker_endpoint( $stack_id );
 	ksort( $recorded );
 	if ( $recorded === $endpoint ) {
 		return;

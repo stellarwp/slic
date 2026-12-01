@@ -383,6 +383,53 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[DOCKER_HOST=tcp://qa-box:2375\] \[DOCKER_CONTEXT=\]$#', 'The stack should be brought down on the host it was started on, with no context to contradict it.' );
 	}
 
+	public static function composeCommandOnAnotherEndpointProvider(): array {
+		return [
+			'up after a value option'    => [ 'dc --profile qa up -d redis', '# up #', false ],
+			'up after an --opt=value'    => [ 'dc --env-file=x up', '# up$#', false ],
+			'exec after a flag'          => [ 'dc --dry-run exec wordpress ls', '# exec #', false ],
+			'up after an unknown option' => [ 'dc --unknown up', '# up$#', false ],
+			'ps after a value option'    => [ 'dc --profile qa ps', '# ps$#', true ],
+			'logs'                       => [ 'dc logs wordpress', '# logs #', true ],
+		];
+	}
+
+	#[DataProvider( 'composeCommandOnAnotherEndpointProvider' )]
+	public function test_only_read_only_compose_commands_run_while_the_stack_is_on_another_endpoint( string $command, string $call, bool $runs ): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+
+		$output = $this->slicExec( $command . '; echo "exit=$?"', $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( $call, "slic {$command} should " . ( $runs ? '' : 'not ' ) . 'run while the stack is on another Docker endpoint.' . PHP_EOL . $output, $runs );
+		if ( ! $runs ) {
+			$this->assertStringNotContainsString( 'exit=0', $output, 'A refused command should fail.' );
+			$this->assertStringContainsString( 'slic stop', $output, 'slic should say how to bring the stack down where it was started.' );
+		}
+	}
+
+	public function test_a_compose_command_run_from_literal_arguments_is_refused_while_the_stack_is_on_another_endpoint(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+
+		// Playwright runs Compose from literal arguments; its service is running, so only its `exec` creates anything.
+		$output = $this->slicExec( 'playwright test --list; echo "exit=$?"', [ 'SLIC_DOCKER_MOCK_RUNNING' => 'slic' ] + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# exec #', 'Playwright should not run while the stack is on another Docker endpoint.' . PHP_EOL . $output, false );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'A refused command should fail.' );
+	}
+
+	public function test_compose_commands_run_with_no_recorded_endpoint_or_the_same_one(): void {
+		$this->setUpPluginsDir();
+
+		$this->slicExec( 'dc --env-file=x exec wordpress ls', $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# exec .*wordpress ls$#', 'With no recorded endpoint, a Compose command should run.' );
+
+		$this->slicExec( 'start', $this->dockerMockEnv() );
+		$this->slicExec( 'dc --profile qa up -d redis', $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# up -d redis$#', 'On the recorded endpoint, a Compose command should run.' );
+	}
+
 	public function test_reset_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 

@@ -63,7 +63,7 @@ function docker_compose( array $options = [], $stack_id = null ) {
 	}
 
 	return static function ( array $command = [] ) use ( $dc_bin, $options, $host_ip, $is_ci, $stack_id ) {
-		docker_compose_record_endpoint( $stack_id, array_merge( $options, $command ) );
+		docker_compose_check_endpoint( $stack_id, array_merge( $options, $command ) );
 		$command = $dc_bin . ' ' . implode( ' ', $options ) . ' ' . implode( ' ', $command );
 
 		if ( ! empty( $host_ip ) ) {
@@ -89,23 +89,47 @@ function docker_compose( array $options = [], $stack_id = null ) {
 }
 
 /**
- * Records the Docker endpoint of a stack when a Compose command creates its containers: the stack is torn down there.
+ * Returns the subcommand of a list of Compose arguments, past Compose's global options.
  *
- * @param string|null   $stack_id  The stack the command runs for. If null, the current stack.
- * @param array<string> $arguments The Compose arguments: the `-p` and `-f` options slic passes, then the subcommand.
+ * @param array<string> $arguments The Compose arguments: global options, then the subcommand.
+ *
+ * @return string|null The subcommand; null if an option Compose may not know comes first, so the subcommand is unknown.
  */
-function docker_compose_record_endpoint( $stack_id, array $arguments ) {
-	for ( $i = 0; in_array( $arguments[ $i ] ?? null, [ '-p', '-f' ], true ); $i += 2 ) {
-		// Skip each option with its value.
+function docker_compose_subcommand( array $arguments ) {
+	$with_value = [ '-f', '--file', '-p', '--project-name', '--profile', '--env-file', '--project-directory', '--ansi', '--progress', '--parallel' ];
+	$flags      = [ '--compatibility', '--dry-run', '--all-resources', '--verbose' ];
+
+	for ( $i = 0, $count = count( $arguments ); $i < $count; $i++ ) {
+		$argument = (string) $arguments[ $i ];
+		if ( in_array( $argument, $with_value, true ) ) {
+			$i++;
+		} elseif ( ! in_array( $argument, $flags, true ) && ! in_array( strstr( $argument, '=', true ), $with_value, true ) ) {
+			return 0 === strpos( $argument, '-' ) ? null : $argument;
+		}
 	}
 
-	if ( ! in_array( $arguments[ $i ] ?? '', [ 'up', 'run' ], true ) ) {
+	return null;
+}
+
+/**
+ * Checks a Compose command against the Docker endpoint recorded for its stack, and records the endpoint when the command
+ * creates the stack's containers: the stack is torn down there.
+ *
+ * Exits when the stack's containers were created on another endpoint than the current one, unless the command only reads
+ * or brings the stack down.
+ *
+ * @param string|null   $stack_id  The stack the command runs for. If null, the current stack.
+ * @param array<string> $arguments The Compose arguments: global options, then the subcommand.
+ */
+function docker_compose_check_endpoint( $stack_id, array $arguments ) {
+	$subcommand = docker_compose_subcommand( $arguments );
+	if ( in_array( $subcommand, [ 'down', 'ps', 'logs', 'config', 'ls', 'version', 'top', 'images', 'port' ], true ) ) {
 		return;
 	}
 
 	$stack_id = $stack_id ?: slic_current_stack();
 	if ( $stack_id ) {
-		slic_stacks_record_docker_endpoint( $stack_id );
+		slic_stacks_record_docker_endpoint( $stack_id, in_array( $subcommand, [ 'up', 'run' ], true ) );
 	}
 }
 
@@ -275,7 +299,7 @@ function docker_compose_process( array $options = [], $is_realtime = true, $stac
 			$command = array_unique( array_merge( [ $subcommand ], $var, $command ) );
 		}
 
-		docker_compose_record_endpoint( $stack_id, array_merge( $options, $command ) );
+		docker_compose_check_endpoint( $stack_id, array_merge( $options, $command ) );
 		$command = docker_compose_bin() . ' ' . implode( ' ', $options ) . ' ' . implode( ' ', $command );
 
 		if ( ! empty( $host_ip ) ) {
