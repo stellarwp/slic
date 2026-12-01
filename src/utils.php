@@ -835,14 +835,20 @@ function slic_is_target_setting_read_from_outside( $key, $value ) {
 /**
  * Loads a target's `.env.slic.local`: whole for the stack slic runs in, only the settings slic reads from outside it.
  *
- * @param string $env_file     The target's env file.
- * @param bool   $from_outside Whether the target's stack is used from outside it.
+ * @param string               $env_file     The target's env file.
+ * @param bool                 $from_outside Whether the target's stack is used from outside it.
+ * @param array<string,string> $recorded     From outside, the host directories `use` recorded for the target inside the
+ *                                           stack: they stand in for the ones the file sets, so the stack keeps its mounts.
  */
-function slic_load_target_env_file( $env_file, $from_outside ) {
+function slic_load_target_env_file( $env_file, $from_outside, array $recorded = [] ) {
 	$ignored = [];
 	foreach ( read_env_file( $env_file ) as $key => $value ) {
-		if ( $from_outside && in_array( strtoupper( $key ), slic_target_host_path_settings(), true ) ) {
+		$name = strtoupper( $key );
+		if ( $from_outside && in_array( $name, slic_target_host_path_settings(), true ) ) {
 			$ignored[] = $key;
+			if ( isset( $recorded[ $name ] ) ) {
+				putenv( "{$name}={$recorded[ $name ]}" );
+			}
 		} elseif ( ! $from_outside || slic_is_target_setting_read_from_outside( $key, $value ) ) {
 			putenv( "{$key}={$value}" );
 		}

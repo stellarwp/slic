@@ -60,8 +60,9 @@ class RunTest extends BaseTestCase {
 		$pluginsDir = $this->setUpPluginsDir();
 		file_put_contents( $pluginsDir . '/test-plugin/codeception.dist.yml', "paths:\n  tests: tests\n" );
 		$scripts = $this->createTempDir();
-		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_SCRIPTS={$scripts}\n" );
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		// Set after `use`, so the stack never recorded it: from outside, only what `use` recorded applies.
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_SCRIPTS={$scripts}\n" );
 
 		$output = $this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_SCRIPTS' ] ) );
 		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=' . preg_quote( $scripts, '#' ) . '\]$#', 'Inside the stack, the scripts directory its target sets should apply.' );
@@ -74,6 +75,22 @@ class RunTest extends BaseTestCase {
 		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=\S*containers/scripts\]$#', 'Outside the stack, slic\'s own scripts directory should apply.' );
 		$this->assertMatchesRegularExpression( '#Ignored SLIC_SCRIPTS from \S*/test-plugin/\.env\.slic\.local.*--stack#', $output );
 		$this->assertSame( 1, substr_count( $output, 'Ignored SLIC_SCRIPTS' ), 'The notice should print once.' );
+	}
+
+	public function test_run_from_outside_the_stack_mounts_the_wordpress_directory_use_recorded_inside_it(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/codeception.dist.yml', "paths:\n  tests: tests\n" );
+		$wpDir = $this->createTempDir();
+		mkdir( $wpDir . '/wp-content' );
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_WP_DIR={$wpDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_WP_DIR' ] ) );
+
+		$this->assertDockerCalled( '#up --wait slic \[SLIC_WP_DIR=' . preg_quote( $wpDir, '#' ) . '\]$#', 'From outside, the stack should start on the WordPress directory `use` recorded inside it.' );
+		$this->assertDockerCalled( '#_wordpress\]$#', 'From outside, the stack should not start on slic\'s default WordPress directory.', false );
 	}
 
 	public static function userCommandProvider(): array {

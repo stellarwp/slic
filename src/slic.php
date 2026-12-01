@@ -435,7 +435,9 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	if ( ! empty( $target_path ) ) {
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
-			slic_load_target_env_file( $target_path . '/.env.slic.local', $outside_stack );
+			// From outside, the stack keeps the host directories its state file recorded, not slic's defaults.
+			$recorded = $outside_stack && is_file( $stack_run_file ) ? read_env_file( $stack_run_file ) : [];
+			slic_load_target_env_file( $target_path . '/.env.slic.local', $outside_stack, array_intersect_key( $recorded, array_flip( slic_target_mount_keys() ) ) );
 		}
 	}
 
@@ -988,7 +990,9 @@ function slic_switch_target( $target, $stack_id = null ) {
 	// Automatic site-layout values are defaults; target-local configuration remains authoritative.
 	if ( file_exists( $target_path . '/.env.slic.local' ) ) {
 		// From outside the stack, only the settings slic reads apply, as in setup_slic_env().
-		slic_load_target_env_file( $target_path . '/.env.slic.local', slic_stack_is_used_from_outside( $stack_id ) );
+		// The host directories recorded for this same target stand in for the ones its file sets; another target's do not.
+		$same_target = ( $run_environment['SLIC_CURRENT_PROJECT'] ?? null ) === $target && ( $run_environment['SLIC_CURRENT_PROJECT_SUBDIR'] ?? '' ) === $subdir;
+		slic_load_target_env_file( $target_path . '/.env.slic.local', slic_stack_is_used_from_outside( $stack_id ), $same_target ? array_intersect_key( $run_environment, array_flip( $mount_keys ) ) : [] );
 	}
 
 	foreach ( $mount_keys as $key ) {

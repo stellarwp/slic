@@ -356,6 +356,23 @@ class UseTest extends BaseTestCase {
 		$this->assertDockerCalled( '#-p slic_#', '`use` should apply the target PHP version with Compose.' );
 	}
 
+	public function test_use_from_outside_the_stack_keeps_the_wordpress_directory_use_recorded_inside_it(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir = $this->setUpPluginsDir();
+		$wpDir      = $this->createTempDir();
+		mkdir( $wpDir . '/wp-content' );
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_WP_DIR={$wpDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		$this->assertStringContainsString( "SLIC_WP_DIR={$wpDir}", (string) file_get_contents( $stateFile ) );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'use test-plugin', [ 'SLIC_DOCKER_MOCK_RUNNING' => 'slic,wordpress' ] + $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( "SLIC_WP_DIR={$wpDir}", (string) file_get_contents( $stateFile ), '`use` from outside should keep the WordPress directory recorded inside the stack.' );
+		$this->assertDockerCalled( '#rm --stop#', '`use` from outside should not recreate the services on another WordPress directory.', false );
+	}
+
 	public function test_a_php_version_with_a_line_break_does_not_add_settings_to_the_stack_state_file(): void {
 		$marker   = $this->createTempDir() . '/ran';
 		$stackDir = $this->setUpPluginsDir();
