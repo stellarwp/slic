@@ -96,14 +96,14 @@ function docker_compose( array $options = [], $stack_id = null ) {
  * @return string|null The subcommand; null if an option Compose may not know comes first, so the subcommand is unknown.
  */
 function docker_compose_subcommand( array $arguments ) {
-	$with_value = [ '-f', '--file', '-p', '--project-name', '--profile', '--env-file', '--project-directory', '--ansi', '--progress', '--parallel' ];
-	$flags      = [ '--compatibility', '--dry-run', '--all-resources', '--verbose' ];
+	$with_value = [ '-f', '--file', '-p', '--project-name', '--profile', '--env-file', '--project-directory', '--ansi', '--progress', '--parallel', '--workdir' ];
+	$flags      = [ '--compatibility', '--dry-run', '--all-resources', '--verbose', '--no-ansi' ];
 
 	for ( $i = 0, $count = count( $arguments ); $i < $count; $i++ ) {
 		$argument = (string) $arguments[ $i ];
 		if ( in_array( $argument, $with_value, true ) ) {
 			$i++;
-		} elseif ( ! in_array( $argument, $flags, true ) && ! in_array( strstr( $argument, '=', true ), $with_value, true ) ) {
+		} elseif ( ! in_array( $argument, $flags, true ) && ! in_array( strstr( $argument, '=', true ), $with_value, true ) && ! preg_match( '/^-[fp]./', $argument ) ) {
 			return 0 === strpos( $argument, '-' ) ? null : $argument;
 		}
 	}
@@ -129,7 +129,8 @@ function docker_compose_check_endpoint( $stack_id, array $arguments ) {
 
 	$stack_id = $stack_id ?: slic_current_stack();
 	if ( $stack_id ) {
-		slic_stacks_record_docker_endpoint( $stack_id, in_array( $subcommand, [ 'up', 'run' ], true ) );
+		// A subcommand slic cannot read may create containers: recording where they are is what lets them be brought down.
+		slic_stacks_record_docker_endpoint( $stack_id, null === $subcommand || in_array( $subcommand, [ 'up', 'run', 'create', 'scale', 'watch' ], true ) );
 	}
 }
 

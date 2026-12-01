@@ -391,6 +391,10 @@ class StartStopTest extends BaseTestCase {
 			'up after an unknown option' => [ 'dc --unknown up', '# up$#', false ],
 			'ps after a value option'    => [ 'dc --profile qa ps', '# ps$#', true ],
 			'logs'                       => [ 'dc logs wordpress', '# logs #', true ],
+			'ps after --no-ansi'         => [ 'dc --no-ansi ps', '# ps$#', true ],
+			'ps after --workdir'         => [ 'dc --workdir . ps', '# ps$#', true ],
+			'ps after an attached -f'    => [ 'dc -fcompose.yml ps', '# ps$#', true ],
+			'ps after an attached -p'    => [ 'dc -pother ps', '# ps$#', true ],
 		];
 	}
 
@@ -467,5 +471,28 @@ class StartStopTest extends BaseTestCase {
 		$this->slicExec( 'stop', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-b' ] + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
 
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'A stack started after a reset should be brought down on the context it was started on.' );
+	}
+
+	public static function composeCommandThatCreatesProvider(): array {
+		return [
+			'create'                    => [ 'dc create' ],
+			'scale'                     => [ 'dc scale wordpress=2' ],
+			'watch'                     => [ 'dc watch' ],
+			'up after --no-ansi'        => [ 'dc --no-ansi up -d' ],
+			'up after --workdir'        => [ 'dc --workdir . up -d' ],
+			'up after an attached -f'   => [ 'dc -fcompose.yml up -d' ],
+			'up after an attached -p'   => [ 'dc -pother up -d' ],
+			'an unknown subcommand'     => [ 'dc --unknown up -d' ],
+		];
+	}
+
+	#[DataProvider( 'composeCommandThatCreatesProvider' )]
+	public function test_a_compose_command_that_creates_containers_records_the_docker_endpoint( string $command ): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( $command, [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stop', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-b' ] + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', "The containers slic {$command} created should be brought down on the context they were created on." );
 	}
 }
