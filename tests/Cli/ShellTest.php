@@ -28,6 +28,34 @@ class ShellTest extends BaseTestCase {
 		$this->assertDockerCalled( '#^exec -it .*--workdir \S*/test-plugin slic-test-container bash$#', 'The shell command should open bash in the target directory.' );
 	}
 
+	public static function docker_exec_commands(): array {
+		return [
+			'shell'    => [ 'shell' ],
+			'ssh'      => [ 'ssh' ],
+			'cli'      => [ 'cli' ],
+			'site-cli' => [ 'site-cli bash' ],
+			'npm'      => [ 'npm test --pretty' ],
+			'host-ip'  => [ 'host-ip' ],
+		];
+	}
+
+	/**
+	 * @dataProvider docker_exec_commands
+	 */
+	public function test_a_percent_sign_in_the_docker_path_reaches_docker( string $command ): void {
+		$this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$dockerDir = $this->createTempDir() . '/docker%q';
+		mkdir( $dockerDir );
+		copy( $this->dockerMockEnv()['SLIC_DOCKER_BIN'], $dockerDir . '/docker' );
+		chmod( $dockerDir . '/docker', 0755 );
+
+		$output = $this->slicExec( $command . ' </dev/null', [ 'SLIC_DOCKER_BIN' => $dockerDir . '/docker' ] + $this->dockerMockLogEnv() );
+
+		$this->assertStringNotContainsString( 'ValueError', $output );
+		$this->assertDockerCalled( '#^exec #', "The {$command} command should run docker exec." );
+	}
+
 	public function test_ssh_is_alias_for_shell(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );

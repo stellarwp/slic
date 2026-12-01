@@ -42,7 +42,7 @@ $service = $service_args( 'service', 'slic' );
 
 ensure_service_running( $service );
 
-$command = sprintf( docker_command() . ' exec -it --user "%d:%d" --workdir %s %s bash',
+$command = docker_command() . sprintf( ' exec -it --user "%d:%d" --workdir %s %s bash',
 	getenv( 'SLIC_UID' ),
 	getenv( 'SLIC_GID' ),
 	escapeshellarg( get_project_container_path() ),
