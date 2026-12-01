@@ -48,8 +48,13 @@ if ( empty( $plugin ) ) {
 	echo light_cyan( "Using {$plugin}" . PHP_EOL );
 }
 
+// Resolve the stack before cloning or writing anything; a fresh install that builds gets its first stack, as `use` does.
+if ( 0 === slic_stacks_count() && getenv( 'SLIC_BUILD_PROMPT' ) ) {
+	slic_create_first_stack( $cli_name );
+}
+$stack_id = slic_stacks_count() ? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." ) : null;
+
 // A worktree stack's target is its worktree, which stays on the branch it was registered with.
-$stack_id = slic_current_stack();
 if ( null !== $branch && $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
 	$stack = slic_stacks_get( $stack_id );
 
@@ -70,11 +75,6 @@ setup_plugin_tests( $plugin );
 
 // No building happens without first prompting; therefore, CLI needs to explicitly run its commands separately.
 if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
-	// A fresh install has no stack to switch the target in: set one up, as `use` does.
-	if ( 0 === slic_stacks_count() ) {
-		slic_create_first_stack( $cli_name );
-	}
-
 	$current_target = slic_target();
 
 	if ( $current_target !== $plugin ) {

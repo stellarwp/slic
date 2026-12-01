@@ -43,6 +43,28 @@ class InitTest extends BaseTestCase {
 		$this->assertStringContainsString( 'exit=0', $output );
 	}
 
+	public function test_init_with_stacks_and_none_selected_fails_before_writing_anything(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$this->setUpPluginsDir();
+		$this->setUpPluginsDir();
+		$pluginDir = self::slicRoot() . '/_plugins/alpha';
+		mkdir( $pluginDir, 0777, true );
+		file_put_contents( $pluginDir . '/plugin.php', "/**\n* Plugin Name: Alpha\n*/" );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'init alpha; echo "exit=$?"', $this->gitMockEnv() );
+			$written = array_values( array_diff( scandir( $pluginDir ), [ '.', '..', 'plugin.php' ] ) );
+		} finally {
+			exec( 'rm -rf ' . escapeshellarg( $pluginDir ) );
+		}
+
+		$this->assertStringContainsString( 'No slic stack found', $output );
+		$this->assertStringContainsString( 'Multiple stacks exist', $output );
+		$this->assertStringContainsString( 'exit=1', $output );
+		$this->assertSame( [], $written, 'init should not write into a plugin before it knows the stack.' );
+	}
+
 	public function test_init_nonexistent_plugin_shows_error(): void {
 		$this->setUpPluginsDir();
 
