@@ -337,4 +337,21 @@ class UseTest extends BaseTestCase {
 			'Without a target and a terminal, use should exit with an error when the current directory is not a target.'
 		);
 	}
+
+	public function test_a_php_version_with_a_line_break_does_not_add_settings_to_the_stack_state_file(): void {
+		$marker   = $this->createTempDir() . '/ran';
+		$stackDir = $this->setUpPluginsDir();
+		$version  = "8.1\nSLIC_DOCKER_BIN=touch " . $marker . '; docker';
+		file_put_contents( $stackDir . '/test-plugin/composer.json', json_encode( [ 'config' => [ 'platform' => [ 'php' => $version ] ] ] ) );
+
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $stackDir ) ), 0, 8 );
+		$this->assertStringNotContainsString( 'SLIC_DOCKER_BIN', (string) file_get_contents( $stateFile ), 'A PHP version from composer.json must not write other settings to the state file.' );
+
+		$this->setUpPluginsDir( 'other-plugin' );
+		$this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		$this->assertFileDoesNotExist( $marker, 'Listing stacks must not run a command a PHP version wrote to a state file.' );
+	}
 }

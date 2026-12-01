@@ -361,6 +361,14 @@ function write_env_file( $file, array $lines = [], $update = false ) {
 
 	$new_lines = array_merge( $existing_lines, $lines );
 
+	// A line break in a key or value would write another setting to the file.
+	foreach ( $new_lines as $key => $value ) {
+		if ( preg_match( '/[\r\n]/', $key . $value ) ) {
+			echo PHP_EOL . "The {$key} setting contains a line break; nothing was written to {$file}.";
+			exit( 1 );
+		}
+	}
+
 	$data = implode( "\n", array_map( static function ( $key, $value ) {
 		return "{$key}={$value}";
 	}, array_keys( $new_lines ), $new_lines ) );
@@ -735,7 +743,8 @@ function normalize_php_version( $version ) {
 		$version .= '.0';
 	}
 
-	return $version;
+	// Anything else, as a value with a line break, is no version: it would write other settings to the state file.
+	return 1 === preg_match( '/^\d+\.\d+\z/', $version ) ? $version : null;
 }
 
 /**
