@@ -455,4 +455,17 @@ class StartStopTest extends BaseTestCase {
 
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'reset should bring the stack down on the Docker endpoint it was started on.' );
 	}
+
+	public function test_a_stack_started_after_a_reset_records_the_docker_endpoint_it_is_started_on(): void {
+		$this->setUpPluginsDir( 'alpha' );
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		$this->slicExec( 'start', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+		// reset deletes the stack's settings, the recorded endpoint with them, but keeps the stack registered.
+		$this->slicExec( 'reset', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+		$this->slicExec( 'start', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a' ] + $this->dockerMockEnv() );
+
+		$this->slicExec( 'stop', [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-b' ] + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'A stack started after a reset should be brought down on the context it was started on.' );
+	}
 }

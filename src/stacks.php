@@ -1118,7 +1118,8 @@ function slic_docker_endpoint_keys() {
 function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 	$state_file = slic_stacks_get_state_file( $stack_id );
 	$recorded   = slic_stacks_recorded_docker_endpoint( $stack_id );
-	if ( ! is_file( $state_file ) || ( ! $recorded && ! $creates ) ) {
+	// A stack reset keeps its registration but not its state file: the record creates it again.
+	if ( null === slic_stacks_get( $stack_id ) || ( ! $recorded && ! $creates ) ) {
 		return;
 	}
 
