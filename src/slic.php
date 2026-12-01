@@ -548,8 +548,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 					putenv( 'SLIC_WORKTREE_CONTAINER_PATH=' );
 					unset( $_ENV['SLIC_WORKTREE_CONTAINER_PATH'] );
 
-					global $argv;
-					if ( ! slic_is_teardown_command( $argv ) ) {
+					if ( ! $teardown ) {
 						echo magenta( "Could not determine the container path for worktree target '{$target}': it is in neither the plugins nor the themes directory." . PHP_EOL );
 						echo "To stop and unregister the worktree stack, run: slic stack stop " . escapeshellarg( $stack_id ) . PHP_EOL;
 						exit( 1 );
