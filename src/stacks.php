@@ -1185,7 +1185,7 @@ function slic_stacks_describe_docker_endpoint( array $recorded ) {
  * @return string The advice.
  */
 function slic_stacks_docker_endpoint_advice() {
-	return 'Run `slic stop` once that endpoint can be reached; if it is gone for good, `slic stop --forget-endpoint` (or `slic stack stop [<stack>|all] --forget-endpoint`) forgets it without bringing anything down there.';
+	return 'Run `slic stop` once that endpoint can be reached; if it is gone for good, `slic stop --forget-endpoint` (or `slic stack stop [<stack>|all] --forget-endpoint`) forgets it when the stack cannot be brought down there.';
 }
 
 /**

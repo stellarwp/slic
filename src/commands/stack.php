@@ -39,8 +39,8 @@ if ( $is_help ) {
 		environments like CI pipelines and automation scripts.
 
 		<light_cyan>--forget-endpoint</light_cyan>
-		Forget the Docker endpoint a stack was started on, when it is gone for good, without
-		bringing anything down there; the stack is then stopped on the current endpoint.
+		When a stack cannot be brought down on the Docker endpoint it was started on, as when
+		that endpoint is gone for good, forget it and stop the stack on the current endpoint.
 
 	EXAMPLES:
 

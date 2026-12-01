@@ -11,8 +11,8 @@ namespace StellarWP\Slic;
  *
  * @param string|null $stack_id The stack to stop. If null, uses current stack.
  * @param bool        $unregister Whether to unregister the stack after stopping. Default true.
- * @param bool        $forget_endpoint Whether to forget the Docker endpoint the stack was started on, without bringing
- *                                     anything down there, and bring it down on the current one.
+ * @param bool        $forget_endpoint Whether, when the stack cannot be brought down on the Docker endpoint it was
+ *                                     started on, to forget that endpoint and bring it down on the current one.
  * @return int
  */
 function command_stop( $stack_id = null, $unregister = true, $forget_endpoint = false ) : int {
@@ -40,13 +40,15 @@ function command_stop( $stack_id = null, $unregister = true, $forget_endpoint = 
 		$stack_state = slic_stacks_get( $stack_id );
 	}
 
-	$forgotten = $forget_endpoint && null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
-	if ( $forgotten ) {
-		echo magenta( 'Forgetting the Docker endpoint this stack was started on (' . slic_stacks_describe_docker_endpoint( $forgotten ) . '): any containers and volumes left there stay.' . PHP_EOL );
-		slic_stacks_forget_docker_endpoint( $stack_id );
-	}
-
 	$status = teardown_stack( false, $stack_id );
+
+	// Only an endpoint the stack could not be brought down on is forgotten: one that can be reached may hold its containers.
+	$forgotten = 0 !== $status && $forget_endpoint && null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
+	if ( $forgotten ) {
+		echo magenta( 'Forgetting the Docker endpoint this stack was started on (' . slic_stacks_describe_docker_endpoint( $forgotten ) . '), as --forget-endpoint asks: any containers and volumes left there stay. Stopping the stack on the current endpoint.' . PHP_EOL );
+		slic_stacks_forget_docker_endpoint( $stack_id );
+		$status = teardown_stack( false, $stack_id );
+	}
 
 	if ( $status === 0 ) {
 		echo colorize( PHP_EOL . "✅ <green>All services have been stopped.</green>" . PHP_EOL );

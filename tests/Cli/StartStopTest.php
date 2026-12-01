@@ -300,7 +300,7 @@ class StartStopTest extends BaseTestCase {
 		$output = $this->slicExec( 'stop --forget-endpoint; echo "exit=$?"', $gone + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
 
 		$this->assertStringContainsString( 'exit=0', $output, 'Stopping with --forget-endpoint should succeed.' );
-		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'Forgetting the endpoint should not bring anything down there.', false );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=\]$#', 'Once its endpoint cannot be reached and is forgotten, the stack should be stopped on the current one.' );
 
 		$this->slicExec( 'start', $gone + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
 
@@ -504,5 +504,27 @@ class StartStopTest extends BaseTestCase {
 		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
 
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The stack should be brought down on the context its Compose command created it on.' );
+	}
+
+	public function test_forget_endpoint_brings_a_stack_down_where_it_was_started_when_that_endpoint_can_be_reached(): void {
+		// A stack started on qa-ok, a context that can be reached, then switched to a target on the default endpoint.
+		$okDir = $this->setUpPluginsDir( 'alpha' );
+		mkdir( $okDir . '/beta' );
+		file_put_contents( $okDir . '/beta/plugin.php', "<?php\n/**\n * Plugin Name: Beta\n */\n" );
+		file_put_contents( $okDir . '/alpha/.env.slic.local', "DOCKER_CONTEXT=qa-ok\n" );
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		$this->slicExec( 'start', $this->dockerMockEnv() );
+		$this->slicExec( 'use beta', $this->dockerMockEnv() );
+		// Another stack started on remote-box, whose daemon is down.
+		$this->startOnAnEndpointThenSwitchToAnother();
+		$down = [ 'SLIC_DOCKER_MOCK_DOWN_CONTEXT' => 'remote-box' ];
+
+		$output = $this->slicExec( 'stack stop all -y --forget-endpoint; echo "exit=$?"', $down + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'Stopping with --forget-endpoint should succeed.' );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-ok\]$#', 'A stack whose endpoint can be reached should be brought down there, not forgotten.' . PHP_EOL . $output );
+		$this->assertStringNotContainsString( 'DOCKER_CONTEXT=qa-ok): any containers', $output, 'The reachable endpoint should not be forgotten.' );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'The unreachable endpoint should be tried first.' );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=\]$#', 'The stack whose endpoint cannot be reached should be forgotten there and brought down on the current one.' );
 	}
 }
