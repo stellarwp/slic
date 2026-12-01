@@ -287,18 +287,42 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
 	}
 
-	public function test_a_stack_whose_docker_endpoint_is_gone_is_stopped_and_started_on_the_one_its_target_now_names(): void {
+	public function test_a_stack_whose_docker_context_is_gone_is_forgotten_only_when_asked(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 		$gone = [ 'SLIC_DOCKER_MOCK_MISSING_CONTEXT' => 'remote-box' ];
 
 		$output = $this->slicExec( 'stop; echo "exit=$?"', $gone + $this->dockerMockEnv() );
 
-		$this->assertStringContainsString( 'exit=0', $output, 'Stopping a stack whose Docker endpoint is gone should succeed.' );
-		$this->assertStringContainsString( 'DOCKER_CONTEXT=remote-box', $output, 'slic should say which Docker endpoint it can no longer reach.' );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail while the stack could not be brought down where it was started.' );
+		$this->assertStringContainsString( 'DOCKER_CONTEXT=remote-box', $output, 'slic should say where the containers may still be.' );
+		$this->assertStringContainsString( 'slic stop --forget-endpoint', $output, 'slic should say how to forget the endpoint.' );
+
+		$output = $this->slicExec( 'stop --forget-endpoint; echo "exit=$?"', $gone + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'Stopping with --forget-endpoint should succeed.' );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'Forgetting the endpoint should not bring anything down there.', false );
 
 		$this->slicExec( 'start', $gone + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
 
-		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
+		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once its endpoint is forgotten, the stack should start on the Docker endpoint its target now names.' );
+	}
+
+	public static function stackStopForgetEndpointProvider(): array {
+		return [
+			'stack stop'     => [ 'stack stop --forget-endpoint' ],
+			'stack stop all' => [ 'stack stop all -y --forget-endpoint' ],
+		];
+	}
+
+	#[DataProvider( 'stackStopForgetEndpointProvider' )]
+	public function test_stack_stop_forgets_an_unreachable_docker_endpoint_when_asked( string $command ): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+		$down = [ 'SLIC_DOCKER_MOCK_DOWN_CONTEXT' => 'remote-box' ];
+
+		$output = $this->slicExec( $command . '; echo "exit=$?"', $down + $this->dockerMockEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'Stopping with --forget-endpoint should succeed.' );
+		$this->assertStringNotContainsString( 'Target: beta', $this->slicExec( 'stack list', $this->dockerMockEnv() ), 'The stack should be unregistered.' );
 	}
 
 	public function test_a_stack_whose_docker_daemon_is_only_down_is_not_forgotten(): void {
@@ -310,6 +334,7 @@ class StartStopTest extends BaseTestCase {
 
 		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail while the Docker endpoint the stack was started on is only down.' );
 		$this->assertStringContainsString( 'DOCKER_CONTEXT=remote-box', $output, 'slic should say which Docker endpoint the stack is still on.' );
+		$this->assertStringContainsString( '--forget-endpoint', $output, 'slic should say how to forget the endpoint.' );
 		$this->assertStringContainsString( 'Target: beta', $this->slicExec( 'stack list', $this->dockerMockEnv() ), 'The stack should stay registered.' );
 
 		$this->slicExec( 'start', $down + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );

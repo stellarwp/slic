@@ -22,10 +22,10 @@ if ( $is_help ) {
 		<light_cyan>list</light_cyan>
 		Show all registered stacks with their directories, targets, ports, and status.
 
-		<light_cyan>stop [<stack>]</light_cyan>
+		<light_cyan>stop [<stack>] [--forget-endpoint]</light_cyan>
 		Stop a specific stack. If no stack is provided, prompts to choose one.
 
-		<light_cyan>stop all [-y|--yes]</light_cyan>
+		<light_cyan>stop all [-y|--yes] [--forget-endpoint]</light_cyan>
 		Stop all registered stacks with confirmation. Base stacks will be removed along
 		with their associated worktrees (cascade behavior).
 
@@ -37,6 +37,10 @@ if ( $is_help ) {
 		<light_cyan>-y, --yes</light_cyan>
 		Skip confirmation prompt and proceed immediately. Useful for non-interactive
 		environments like CI pipelines and automation scripts.
+
+		<light_cyan>--forget-endpoint</light_cyan>
+		Forget the Docker endpoint a stack was started on, when it is gone for good, without
+		bringing anything down there; the stack is then stopped on the current endpoint.
 
 	EXAMPLES:
 
@@ -60,8 +64,10 @@ if ( $is_help ) {
 	return;
 }
 
-// Parse subcommand and arguments
-$sub_args    = args( [ 'subcommand', 'stack_path', '...' ], $args( '...' ), 0 );
+// Parse subcommand and arguments: --forget-endpoint can come anywhere, so it is not taken for the stack.
+$stack_args      = $args( '...' );
+$forget_endpoint = in_array( '--forget-endpoint', $stack_args, true );
+$sub_args        = args( [ 'subcommand', 'stack_path', '...' ], array_values( array_diff( $stack_args, [ '--forget-endpoint' ] ) ), 0 );
 $subcommand  = $sub_args( 'subcommand', 'list' );
 $stack_path  = $sub_args( 'stack_path', null );
 
@@ -86,14 +92,14 @@ switch ( $subcommand ) {
 
 	case 'stop':
 		if ( $stack_path === 'all' ) {
-			command_stack_stop_all( $force_yes );
+			command_stack_stop_all( $force_yes, $forget_endpoint );
 		} else {
 			// With no stack named, stop the one selected with --stack or SLIC_STACK.
 			global $SLIC_STACK_OVERRIDE;
 			if ( null === $target_stack_id && ( ! empty( $SLIC_STACK_OVERRIDE ) || getenv( 'SLIC_STACK' ) ) ) {
 				$target_stack_id = slic_current_stack();
 			}
-			command_stack_stop( $target_stack_id );
+			command_stack_stop( $target_stack_id, $forget_endpoint );
 		}
 		break;
 
@@ -175,9 +181,10 @@ function slic_display_stacks_nested() {
 /**
  * Stops a specific stack.
  *
- * @param string|null $stack_id The stack to stop, or null to prompt.
+ * @param string|null $stack_id        The stack to stop, or null to prompt.
+ * @param bool        $forget_endpoint Whether to forget the Docker endpoint the stack was started on.
  */
-function command_stack_stop( $stack_id = null ) {
+function command_stack_stop( $stack_id = null, $forget_endpoint = false ) {
 	$stacks = slic_stacks_list();
 
 	if ( empty( $stacks ) ) {
@@ -222,7 +229,7 @@ function command_stack_stop( $stack_id = null ) {
 	echo colorize( "Stopping stack: <yellow>{$stack_id}</yellow>" . PHP_EOL );
 
 	// Call the command_stop function with the specific stack
-	$status = command_stop( $stack_id );
+	$status = command_stop( $stack_id, true, $forget_endpoint );
 
 	exit( $status );
 }
@@ -235,10 +242,11 @@ function command_stack_stop( $stack_id = null ) {
  * then unregisters only the successfully stopped stacks at the end to avoid
  * modifying the registry during iteration.
  *
- * @param bool $force_yes Whether to skip confirmation prompts.
+ * @param bool $force_yes       Whether to skip confirmation prompts.
+ * @param bool $forget_endpoint Whether to forget the Docker endpoint each stack was started on.
  * @return void Exits with 0 on success, 1 on failure.
  */
-function command_stack_stop_all( $force_yes = false ) {
+function command_stack_stop_all( $force_yes = false, $forget_endpoint = false ) {
 	// Validate stdin is interactive
 	if ( ! $force_yes && ( ! defined( 'STDIN' ) || ! stream_isatty( STDIN ) ) ) {
 		echo colorize( "<red>Error: This command requires interactive input or -y flag.</red>" . PHP_EOL );
@@ -325,7 +333,7 @@ function command_stack_stop_all( $force_yes = false ) {
 			$worktrees = $worktree_data[ $stack_id ];
 			foreach ( array_keys( $worktrees ) as $wt_id ) {
 				echo colorize( "  Stopping worktree: <yellow>{$wt_id}</yellow>" . PHP_EOL );
-				$wt_status = command_stop( $wt_id, false );
+				$wt_status = command_stop( $wt_id, false, $forget_endpoint );
 				if ( $wt_status === 0 ) {
 					$results['success'][] = $wt_id;
 				} else {
@@ -336,7 +344,7 @@ function command_stack_stop_all( $force_yes = false ) {
 		}
 
 		// Stop the base stack without unregistering to avoid modifying registry during iteration
-		$status = command_stop( $stack_id, false );
+		$status = command_stop( $stack_id, false, $forget_endpoint );
 
 		if ( $status === 0 ) {
 			$results['success'][] = $stack_id;

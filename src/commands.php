@@ -11,9 +11,11 @@ namespace StellarWP\Slic;
  *
  * @param string|null $stack_id The stack to stop. If null, uses current stack.
  * @param bool        $unregister Whether to unregister the stack after stopping. Default true.
+ * @param bool        $forget_endpoint Whether to forget the Docker endpoint the stack was started on, without bringing
+ *                                     anything down there, and bring it down on the current one.
  * @return int
  */
-function command_stop( $stack_id = null, $unregister = true ) : int {
+function command_stop( $stack_id = null, $unregister = true, $forget_endpoint = false ) : int {
 	// Determine which stack to stop
 	$saved_env = null;
 	if ( null === $stack_id ) {
@@ -36,6 +38,12 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 	$stack_state = null;
 	if ( $unregister && slic_stacks_is_worktree( $stack_id ) ) {
 		$stack_state = slic_stacks_get( $stack_id );
+	}
+
+	$forgotten = $forget_endpoint && null !== $stack_id ? slic_stacks_recorded_docker_endpoint( $stack_id ) : [];
+	if ( $forgotten ) {
+		echo magenta( 'Forgetting the Docker endpoint this stack was started on (' . slic_stacks_describe_docker_endpoint( $forgotten ) . '): any containers and volumes left there stay.' . PHP_EOL );
+		slic_stacks_forget_docker_endpoint( $stack_id );
 	}
 
 	$status = teardown_stack( false, $stack_id );

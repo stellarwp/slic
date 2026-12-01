@@ -1127,7 +1127,7 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 
 	// Its containers may still run on the recorded endpoint: recording this one would leave them there when it is torn down.
 	if ( $recorded ) {
-		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . slic_stacks_describe_docker_endpoint( $recorded ) . "): run `slic stop` to bring them down there (or to forget that endpoint if its Docker context no longer exists), then run this command again." . PHP_EOL );
+		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . slic_stacks_describe_docker_endpoint( $recorded ) . '): bring them down there before running this command again. ' . slic_stacks_docker_endpoint_advice() . PHP_EOL );
 		exit( 1 );
 	}
 
@@ -1170,6 +1170,28 @@ function slic_stacks_describe_docker_endpoint( array $recorded ) {
 	}
 
 	return implode( ' ', $settings ) ?: 'the default one';
+}
+
+/**
+ * Says how to stop a stack whose containers may still be on its recorded Docker endpoint.
+ *
+ * @return string The advice.
+ */
+function slic_stacks_docker_endpoint_advice() {
+	return 'Run `slic stop` once that endpoint can be reached; if it is gone for good, `slic stop --forget-endpoint` (or `slic stack stop [<stack>|all] --forget-endpoint`) forgets it without bringing anything down there.';
+}
+
+/**
+ * Forgets the Docker endpoint recorded for a stack, without bringing anything down there.
+ *
+ * @param string $stack_id The stack.
+ */
+function slic_stacks_forget_docker_endpoint( $stack_id ) {
+	$recorded = slic_stacks_recorded_docker_endpoint( $stack_id );
+	if ( $recorded ) {
+		$state_file = slic_stacks_get_state_file( $stack_id );
+		write_env_file( $state_file, array_diff_key( read_env_file( $state_file ), $recorded ) );
+	}
 }
 
 /**

@@ -36,8 +36,8 @@ if [ "${1:-} ${2:-}" = 'context show' ]; then
 	exit 0
 fi
 # When SLIC_DOCKER_MOCK_DOWN_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as when the context exists but its
-# daemon is not running; `context inspect` reads only the local configuration, so it still succeeds.
-if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ] && [ "${1:-} ${2:-}" != 'context inspect' ]; then
+# daemon is not running.
+if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ]; then
 	echo "Cannot connect to the Docker daemon" >&2
 	exit 1
 fi

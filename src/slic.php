@@ -1476,11 +1476,9 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 
 	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
 	$current = [];
-	$moved   = false;
 	foreach ( $recorded as $started_key => $value ) {
 		$key             = substr( $started_key, strlen( 'SLIC_STARTED_' ) );
 		$current[ $key ] = getenv( $key );
-		$moved           = $moved || (string) $current[ $key ] !== $value;
 		// A recorded DOCKER_HOST names the endpoint itself: the context Docker resolved alongside it is only `default`.
 		if ( 'DOCKER_CONTEXT' === $key && '' !== ( $recorded['SLIC_STARTED_DOCKER_HOST'] ?? '' ) ) {
 			$value = '';
@@ -1490,35 +1488,19 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 
 	$status = ( $passive ? slic_passive( $stack_id ) : slic_realtime( $stack_id ) )( [ 'down', '--volumes', '--remove-orphans' ] );
 
-	// The target now names another endpoint and the recorded one failed. Only a Docker context that no longer exists is
-	// certainly gone; a daemon that is down or a host that cannot be reached now can still hold the stack's containers.
-	if ( 0 !== $status && $moved ) {
-		$endpoint     = slic_stacks_describe_docker_endpoint( $recorded );
-		$context      = (string) ( $recorded['SLIC_STARTED_DOCKER_CONTEXT'] ?? '' );
-		$context_gone = false;
-		if ( '' !== $context ) {
-			// `context inspect` reads the local Docker configuration only: it fails for a removed context, not for a stopped daemon.
-			exec( docker_bin() . ' context inspect ' . escapeshellarg( $context ) . ' > /dev/null 2>&1', $inspect_output, $inspect_status );
-			$context_gone = 0 !== $inspect_status;
-		}
-
-		if ( $context_gone ) {
-			echo magenta( "The Docker context this stack was started on ({$endpoint}) no longer exists: slic forgets it and treats the stack as stopped there." . PHP_EOL );
-			$status = 0;
-		} else {
-			echo magenta( "This stack could not be brought down on the Docker endpoint it was started on ({$endpoint}), so its containers and volumes may still be there. Run `slic stop` again once that endpoint can be reached; `slic reset` forgets it, along with the stack's settings." . PHP_EOL );
-		}
-	}
-
 	// What runs next, as the start of a restart, runs on the endpoint the target names.
 	foreach ( $current as $key => $value ) {
 		putenv( false === $value ? $key : "{$key}={$value}" );
 	}
 
-	// Brought down: the stack can be started on another endpoint.
-	if ( 0 === $status && $recorded ) {
-		$state_file = slic_stacks_get_state_file( $recorded_stack_id );
-		write_env_file( $state_file, array_diff_key( read_env_file( $state_file ), $recorded ) );
+	if ( $recorded ) {
+		// Brought down: the stack can be started on another endpoint. Not brought down: a stopped daemon and a removed
+		// context look the same to Docker, so slic keeps the endpoint until the user says to forget it.
+		if ( 0 === $status ) {
+			slic_stacks_forget_docker_endpoint( $recorded_stack_id );
+		} else {
+			echo magenta( 'This stack could not be brought down on the Docker endpoint it was started on (' . slic_stacks_describe_docker_endpoint( $recorded ) . '), so its containers and volumes may still be there. ' . slic_stacks_docker_endpoint_advice() . PHP_EOL );
+		}
 	}
 
 	return $status;
