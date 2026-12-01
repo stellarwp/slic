@@ -25,4 +25,18 @@ class HostIpTest extends BaseTestCase {
 			'The host-ip command should return an IP address.'
 		);
 	}
+
+	public function test_from_outside_the_stack_quiet_host_ip_prints_only_the_ip_and_stop_no_notice(): void {
+		$this->slicExec( 'stack stop all -y' );
+		$pluginsDir = $this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin' );
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', 'SLIC_SCRIPTS=' . $this->createTempDir() . "\n" );
+		chdir( $this->createTempDir() );
+
+		// Standard output alone: the notice of ignored settings belongs on standard error.
+		$output = $this->slicExec( '-q host-ip 2>/dev/null </dev/null; true', $this->hostIpMockEnv() );
+
+		$this->assertSame( "172.17.0.1\n", $output );
+		$this->assertStringNotContainsString( 'Ignored', $this->slicExec( 'stop' ), 'Teardown uses none of the ignored settings.' );
+	}
 }

@@ -855,10 +855,12 @@ function slic_load_target_env_file( $env_file, $from_outside, array $recorded = 
 	}
 
 	static $noticed = false;
-	// Completions define SLIC_NO_MIGRATION: their output is the completions alone.
-	if ( $ignored && ! $noticed && ! defined( 'SLIC_NO_MIGRATION' ) ) {
+	global $argv;
+	// Completions define SLIC_NO_MIGRATION: their output is the completions alone. Teardown uses none of these settings.
+	if ( $ignored && ! $noticed && ! defined( 'SLIC_NO_MIGRATION' ) && ! slic_is_teardown_command( (array) $argv ) ) {
 		$noticed = true;
-		echo yellow( 'Ignored ' . implode( ', ', $ignored ) . " from {$env_file}: run the command inside the stack, or with --stack, to use them." . PHP_EOL );
+		// On standard error, so a command's output, such as `-q host-ip`'s, stays its value alone.
+		fwrite( STDERR, yellow( 'Ignored ' . implode( ', ', $ignored ) . " from {$env_file}: run the command inside the stack, or with --stack, to use them." . PHP_EOL ) );
 	}
 }
 
