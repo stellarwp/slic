@@ -1123,9 +1123,41 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 		$endpoint["SLIC_STARTED_{$key}"] = (string) getenv( $key );
 	}
 
-	if ( array_intersect_assoc( $endpoint, read_env_file( $state_file ) ) !== $endpoint ) {
-		write_env_file( $state_file, $endpoint, true );
+	$recorded = slic_stacks_recorded_docker_endpoint( $stack_id );
+	ksort( $endpoint );
+	ksort( $recorded );
+	if ( $recorded === $endpoint ) {
+		return;
 	}
+
+	// Its containers may still run on the recorded endpoint: recording this one would leave them there when it is torn down.
+	if ( $recorded ) {
+		$settings = [];
+		foreach ( array_filter( $recorded, 'strlen' ) as $key => $value ) {
+			$settings[] = substr( $key, strlen( 'SLIC_STARTED_' ) ) . "={$value}";
+		}
+		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . ( implode( ' ', $settings ) ?: 'the default one' ) . "): run `slic stop` to bring them down there, then run this command again." . PHP_EOL );
+		exit( 1 );
+	}
+
+	write_env_file( $state_file, $endpoint, true );
+}
+
+/**
+ * Returns the Docker endpoint recorded for a stack: none once the stack was brought down.
+ *
+ * @param string $stack_id The stack.
+ *
+ * @return array<string,string> The recorded endpoint settings, keyed `SLIC_STARTED_<setting>`.
+ */
+function slic_stacks_recorded_docker_endpoint( $stack_id ) {
+	$state_file = slic_stacks_get_state_file( $stack_id );
+	$keys       = [];
+	foreach ( slic_docker_endpoint_keys() as $key ) {
+		$keys["SLIC_STARTED_{$key}"] = true;
+	}
+
+	return is_file( $state_file ) ? array_intersect_key( read_env_file( $state_file ), $keys ) : [];
 }
 
 /**

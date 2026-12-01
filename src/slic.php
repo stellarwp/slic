@@ -439,15 +439,6 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		}
 	}
 
-	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
-	if ( $teardown ) {
-		foreach ( slic_docker_endpoint_keys() as $key ) {
-			if ( array_key_exists( "SLIC_STARTED_{$key}", $run_env ) ) {
-				putenv( '' === $run_env["SLIC_STARTED_{$key}"] ? $key : "{$key}={$run_env["SLIC_STARTED_{$key}"]}" );
-			}
-		}
-	}
-
 	// Load the stack's XDebug configuration after the target's overrides: an XDP set there is the user's, like one in the shell.
 	xdebug_setup_env_vars( $stack_id, $target_path ?: '' );
 
@@ -1480,11 +1471,31 @@ function slic_process( $stack_id = null ) {
  * @param string|null $stack_id The stack to tear down. If null, uses current stack.
  */
 function teardown_stack( $passive = false, $stack_id = null ) {
-	if ( $passive ) {
-		return slic_passive( $stack_id )( [ 'down', '--volumes', '--remove-orphans' ] );
+	$recorded_stack_id = $stack_id ?: slic_loaded_stack();
+	$recorded          = $recorded_stack_id ? slic_stacks_recorded_docker_endpoint( $recorded_stack_id ) : [];
+
+	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
+	$current = [];
+	foreach ( $recorded as $started_key => $value ) {
+		$key             = substr( $started_key, strlen( 'SLIC_STARTED_' ) );
+		$current[ $key ] = getenv( $key );
+		putenv( '' === $value ? $key : "{$key}={$value}" );
 	}
 
-	return slic_realtime( $stack_id )( [ 'down', '--volumes', '--remove-orphans' ] );
+	$status = ( $passive ? slic_passive( $stack_id ) : slic_realtime( $stack_id ) )( [ 'down', '--volumes', '--remove-orphans' ] );
+
+	// What runs next, as the start of a restart, runs on the endpoint the target names.
+	foreach ( $current as $key => $value ) {
+		putenv( false === $value ? $key : "{$key}={$value}" );
+	}
+
+	// Brought down: the stack can be started on another endpoint.
+	if ( 0 === $status && $recorded ) {
+		$state_file = slic_stacks_get_state_file( $recorded_stack_id );
+		write_env_file( $state_file, array_diff_key( read_env_file( $state_file ), $recorded ) );
+	}
+
+	return $status;
 }
 
 /**

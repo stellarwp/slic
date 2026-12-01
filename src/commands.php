@@ -38,7 +38,7 @@ function command_stop( $stack_id = null, $unregister = true ) : int {
 		$stack_state = slic_stacks_get( $stack_id );
 	}
 
-	$status = slic_realtime( $stack_id )( [ 'down', '--volumes', '--remove-orphans' ] );
+	$status = teardown_stack( false, $stack_id );
 
 	if ( $status === 0 ) {
 		echo colorize( PHP_EOL . "✅ <green>All services have been stopped.</green>" . PHP_EOL );

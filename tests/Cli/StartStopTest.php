@@ -251,4 +251,47 @@ class StartStopTest extends BaseTestCase {
 
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'The stack should be brought down on the Docker endpoint its containers were started on.' );
 	}
+
+	/**
+	 * Starts a stack whose target, alpha, sets a Docker context, then switches it to beta, a target on the default endpoint.
+	 */
+	private function startOnAnEndpointThenSwitchToAnother(): void {
+		$pluginsDir = $this->setUpPluginsDir( 'alpha' );
+		mkdir( $pluginsDir . '/beta' );
+		file_put_contents( $pluginsDir . '/beta/plugin.php', "<?php\n/**\n * Plugin Name: Beta\n */\n" );
+		file_put_contents( $pluginsDir . '/alpha/.env.slic.local', "DOCKER_CONTEXT=remote-box\n" );
+		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
+		$this->slicExec( 'start', $this->dockerMockEnv() );
+		$this->slicExec( 'use beta', $this->dockerMockEnv() );
+	}
+
+	public function test_a_stack_running_on_one_docker_endpoint_is_not_started_on_another(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+
+		$output = $this->slicExec( 'composer --version', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# (up|run) #', 'The stack should not be started on another Docker endpoint while its containers may run on the first.' . PHP_EOL . $output, false );
+		$this->assertStringContainsString( 'slic stop', $output, 'slic should say how to bring the stack down on the endpoint it was started on.' );
+
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'The stack should still be brought down on the Docker endpoint it was started on.' );
+	}
+
+	public function test_a_stack_stopped_is_started_on_the_docker_endpoint_its_target_now_names(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+		$this->slicExec( 'stop', $this->dockerMockEnv() );
+
+		$this->slicExec( 'start', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
+	}
+
+	public function test_reset_brings_the_stack_down_on_the_docker_endpoint_it_was_started_on(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+
+		$this->slicExec( 'reset', $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=remote-box\]$#', 'reset should bring the stack down on the Docker endpoint it was started on.' );
+	}
 }
