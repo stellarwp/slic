@@ -1484,7 +1484,16 @@ function slic_stack_docker_config_kept_inside( $stack_id ) {
 		return '';
 	}
 
-	return slic_stacks_path_is_in_a_stack( $config ) ? $config : '';
+	// The path as recorded, as well as where it leads now: the checkout can have put a link there since the start.
+	$state_file = slic_stacks_get_state_file( $stack_id );
+	$as_written = is_file( $state_file ) ? (string) ( read_env_file( $state_file )['SLIC_STARTED_DOCKER_CONFIG'] ?? '' ) : '';
+	foreach ( array_unique( array_filter( [ $as_written, $config ] ) ) as $path ) {
+		if ( slic_stacks_path_is_in_a_stack( $path ) ) {
+			return $as_written ?: $config;
+		}
+	}
+
+	return '';
 }
 
 /**

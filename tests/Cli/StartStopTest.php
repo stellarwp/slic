@@ -385,6 +385,28 @@ class StartStopTest extends BaseTestCase {
 		];
 	}
 
+	public function test_a_docker_config_directory_a_checkout_points_elsewhere_after_the_start_is_not_used_from_outside(): void {
+		$pluginsDir = $this->setUpPluginsDir( 'alpha' );
+		$configDir  = $pluginsDir . '/alpha/.dockercfg';
+		mkdir( $configDir, 0777, true );
+		$this->slicExec( 'start', [ 'DOCKER_CONFIG' => realpath( $configDir ) ] + $this->dockerMockEnv() );
+		// After the start, the checkout turns its config directory into a link to one outside every stack.
+		rmdir( $configDir );
+		symlink( realpath( $this->createTempDir() ), $configDir );
+		chdir( $this->createTempDir() );
+
+		try {
+			$output = $this->slicExec( 'stack stop ' . escapeshellarg( $pluginsDir ) . '; echo "exit=$?"', $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+			$this->assertDockerCalled( '# down #', 'From outside the stack, a config directory recorded inside a checkout should not be used, wherever it points now.' . PHP_EOL . $output, false );
+			$this->assertStringNotContainsString( 'exit=0', $output );
+		} finally {
+			// The refused stack stays registered: stop it from inside, where its config directory is used, so later tests don't see it.
+			chdir( $pluginsDir );
+			$this->slicExec( 'stop', $this->dockerMockEnv() );
+		}
+	}
+
 	#[DataProvider( 'stopFromOutsideProvider' )]
 	public function test_a_docker_config_directory_inside_a_checkout_is_not_used_to_stop_the_stack_from_outside( string $command ): void {
 		$pluginsDir = $this->setUpPluginsDir( 'alpha' );
