@@ -237,6 +237,21 @@ class StackTest extends BaseTestCase {
 		$this->assertStringContainsString( realpath( $stackDir ) . ' <-current', $output );
 	}
 
+	public function test_the_only_stack_stopped_from_outside_it_does_not_take_the_home_its_target_sets(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		// Docker runs the CLI plugins, such as `compose`, found under $HOME/.docker or $XDG_CONFIG_HOME.
+		$homeDir = $this->createTempDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "HOME={$homeDir}\nXDG_CONFIG_HOME={$homeDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'HOME', 'XDG_CONFIG_HOME' ] ) );
+
+		$this->assertDockerCalled( '# down #', 'Stopping the only stack from outside it should still bring it down.' );
+		$this->assertDockerCalled( '#' . preg_quote( $homeDir, '#' ) . '#', 'Outside the only stack, the HOME and XDG_CONFIG_HOME its target sets should not reach Docker.', false );
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';
