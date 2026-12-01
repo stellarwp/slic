@@ -53,7 +53,8 @@ if ( empty( $reset ) ) {
 	}
 } else {
 	// Each directory has its own stack: reset the selected one as `slic stack stop` does, which drops its target and settings.
-	$stack_id = slic_current_stack();
+	// The stack slic loaded, not one a SLIC_STACK in its target's settings names.
+	$stack_id = slic_loaded_stack();
 	if ( null !== $stack_id ) {
 		if ( ! empty( slic_stacks_get_worktrees( $stack_id ) ) ) {
 			echo magenta( "Stack {$stack_id} has worktree stacks; remove them with 'slic worktree remove <branch>' first." . PHP_EOL );
@@ -153,9 +154,9 @@ if ( null !== $worktree_stack_id && slic_stacks_is_worktree( $worktree_stack_id 
 $detected_worktree = slic_stacks_detect_worktree( $here_dir );
 if ( null !== $detected_worktree ) {
 	echo magenta( "This directory is an unregistered git worktree of {$detected_worktree['target']}; slic did not create a stack for it." . PHP_EOL );
-	$branch = $detected_worktree['branch'];
+	$branch = escapeshellarg( $detected_worktree['branch'] );
 	// A detached worktree has no branch to register it with.
-	if ( 'HEAD' === $branch ) {
+	if ( 'HEAD' === $detected_worktree['branch'] ) {
 		echo "Its HEAD is detached: check out a named branch in it first, with 'git switch <branch>'. Then," . PHP_EOL;
 		$branch = '<branch>';
 	}
@@ -182,7 +183,10 @@ if ( null !== $existing_stack ) {
 
 	// Update the state file, and clear the target the worktree commands read from the registry.
 	write_env_file( $stack_run_file, $env_values, true );
-	slic_stacks_update( $stack_id, [ 'target' => null ] );
+	if ( ! slic_stacks_update( $stack_id, [ 'target' => null ] ) ) {
+		echo magenta( "Could not clear the target of stack {$stack_id} in the stack registry; run 'slic here' again." . PHP_EOL );
+		exit( 1 );
+	}
 
 	// Reload environment
 	setup_slic_env( root(), true, $stack_id );

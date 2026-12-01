@@ -613,10 +613,12 @@ function slic_worktree_require_branch( $branch, $wt_state, $existing ) {
  * @param string $worktree_dir       The worktree directory name.
  * @param string $branch             The branch checked out in the worktree.
  * @param string $worktree_full_path The path to the worktree directory.
+ * @param bool   $already_registered Set to whether another slic had registered the stack, which is then kept as it is.
  *
  * @return string|false The worktree stack ID, or false if registration failed.
  */
-function slic_worktree_register( $base_stack_id, $target, $target_path, $worktree_dir, $branch, $worktree_full_path ) {
+function slic_worktree_register( $base_stack_id, $target, $target_path, $worktree_dir, $branch, $worktree_full_path, &$already_registered = false ) {
+	$already_registered = false;
 	$worktree_stack_id = $base_stack_id . '@' . $worktree_dir;
 
 	$worktree_state = [
@@ -639,14 +641,23 @@ function slic_worktree_register( $base_stack_id, $target, $target_path, $worktre
 		'status'               => 'created',
 	];
 
-	// Write the stack state file before registering, so the registry never points at a missing state file.
-	$state_file = slic_stacks_write_worktree_state_file( $worktree_stack_id, $base_stack_id, $target, $worktree_full_path );
+	return slic_stacks_with_lock( static function () use ( $worktree_stack_id, $worktree_state, $base_stack_id, $target, $worktree_full_path, &$already_registered ) {
+		// Another slic can have registered it while this one asked: its state file can hold the endpoint its stack was started on.
+		if ( null !== ( slic_stacks_list()[ $worktree_stack_id ] ?? null ) ) {
+			$already_registered = true;
 
-	if ( ! slic_stacks_register( $worktree_stack_id, $worktree_state ) ) {
-		unlink( $state_file );
+			return $worktree_stack_id;
+		}
 
-		return false;
-	}
+		// Write the stack state file before registering, so the registry never points at a missing state file.
+		$state_file = slic_stacks_write_worktree_state_file( $worktree_stack_id, $base_stack_id, $target, $worktree_full_path );
 
-	return $worktree_stack_id;
+		if ( ! slic_stacks_register_locked( $worktree_stack_id, $worktree_state ) ) {
+			unlink( $state_file );
+
+			return false;
+		}
+
+		return $worktree_stack_id;
+	} );
 }

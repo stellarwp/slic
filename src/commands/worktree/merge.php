@@ -178,7 +178,15 @@ if ($base_branch === '' || $base_branch === 'HEAD') {
 if (is_dir($worktree_full_path)) {
     exec(slic_worktree_status_command($worktree_full_path), $status_output, $status_code);
 
-    if ($status_code === 0 && !empty($status_output)) {
+    // Merging a worktree git cannot check, as with a corrupt index, would stop its stack and then fail to remove it.
+    if ($status_code !== 0) {
+        echo "Error: Could not check the worktree for uncommitted changes:\n";
+        echo "  " . implode("\n  ", $status_output) . "\n";
+        echo "Nothing was changed.\n";
+        exit(1);
+    }
+
+    if (!empty($status_output)) {
         echo "Error: Worktree has uncommitted changes:\n";
         foreach ($status_output as $line) {
             echo "  $line\n";
@@ -209,11 +217,25 @@ slic_worktree_require_unlocked($target_path, $worktree_full_path, $owner_git_dir
 // Step 1: Checkout base branch in target repo
 echo "\nChecking out base branch '$base_branch'...\n";
 
+// A deleted base branch would be taken for a tag of the same name, and the merge would land on a detached HEAD.
+$base_ref = "refs/heads/$base_branch";
+exec("git -C " . escapeshellarg($target_path) . " show-ref --verify --quiet " . escapeshellarg($base_ref), $base_ref_output, $base_ref_code);
+if ($base_ref_code !== 0) {
+    echo "Error: The base branch '$base_branch' no longer exists in the target repository.\n";
+    echo "Nothing was changed.\n";
+    exit(1);
+}
+
 chdir($target_path);
 // `--` keeps git from taking a deleted branch for a file of the same name and restoring that file instead.
 $cmd = "git checkout " . escapeshellarg($base_branch) . " -- 2>&1";
 exec($cmd, $checkout_output, $checkout_code);
 chdir($original_cwd);
+
+if ($checkout_code === 0 && trim((string) shell_exec("git -C " . escapeshellarg($target_path) . " symbolic-ref -q HEAD 2>/dev/null")) !== $base_ref) {
+    $checkout_code = 1;
+    $checkout_output[] = "HEAD is not on branch '$base_branch' after the checkout.";
+}
 
 if ($checkout_code !== 0) {
     echo "Error: Failed to checkout base branch '$base_branch'.\n";

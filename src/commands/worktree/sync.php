@@ -326,6 +326,12 @@ if (!empty($orphaned_slic_stacks)) {
 				continue;
 			}
 
+			// The checkout can have been restored while slic waited for the answer, as a disk mounted again.
+			if (isset($orphan['path']) && strpos((string) @file_get_contents($orphan['path'] . '/.git'), 'gitdir:') === 0) {
+				echo "SKIPPED: The git worktree is back at {$orphan['path']}\n";
+				continue;
+			}
+
 			// Bring the stack down first, so its containers do not keep running unseen (state file cleanup is handled by slic_stacks_unregister)
 			if (command_stop($orphan['stack_id'], false) === 0 && slic_stacks_unregister($orphan['stack_id'])) {
 				echo "OK\n";

@@ -193,7 +193,7 @@ if ($should_create_worktree) {
 // Register stack with slic
 echo "Registering slic stack...\n";
 
-if (!slic_worktree_register($base_stack_id, $target, $target_full_path, $worktree_dir, $branch, $worktree_full_path)) {
+if (!slic_worktree_register($base_stack_id, $target, $target_full_path, $worktree_dir, $branch, $worktree_full_path, $already_registered)) {
     echo "Error: Failed to register stack.\n";
     echo "The git worktree was created but slic stack registration failed.\n";
     echo "You may need to manually remove the worktree:\n";
@@ -201,7 +201,9 @@ if (!slic_worktree_register($base_stack_id, $target, $target_full_path, $worktre
     exit(1);
 }
 
-if ($should_create_worktree) {
+if ($already_registered) {
+    echo "Worktree stack already registered by another slic; kept as it is.\n";
+} elseif ($should_create_worktree) {
     echo "Worktree stack registered successfully!\n";
 } else {
     echo "Existing worktree registered successfully!\n";
