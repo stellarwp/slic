@@ -48,14 +48,16 @@ if ( empty( $plugin ) ) {
 	echo light_cyan( "Using {$plugin}" . PHP_EOL );
 }
 
-// Resolve the stack before cloning or writing anything; a fresh install that builds gets its first stack, as `use` does.
-if ( 0 === slic_stacks_count() && getenv( 'SLIC_BUILD_PROMPT' ) ) {
-	slic_create_first_stack( $cli_name );
+// Resolve the stack once, before cloning or writing anything. Only the build switches the stack's target: without it,
+// init needs no stack. A fresh install that builds gets its first stack, as `use` does; otherwise the build uses the
+// stack whose settings slic loaded, not one a SLIC_STACK in its target's files names.
+if ( ! getenv( 'SLIC_BUILD_PROMPT' ) ) {
+	$stack_id = slic_current_stack();
+} elseif ( 0 === slic_stacks_count() ) {
+	$stack_id = slic_create_first_stack( $cli_name );
+} else {
+	$stack_id = slic_loaded_stack() ?? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." );
 }
-// Only the build switches the stack's target: without it, init needs no stack.
-$stack_id = slic_stacks_count() && getenv( 'SLIC_BUILD_PROMPT' )
-	? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." )
-	: slic_current_stack();
 
 // A worktree stack's target is its worktree, which stays on the branch it was registered with.
 if ( null !== $branch && $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
@@ -81,7 +83,7 @@ if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
 	$current_target = slic_target();
 
 	if ( $current_target !== $plugin ) {
-		slic_switch_target( $plugin );
+		slic_switch_target( $plugin, $stack_id );
 	}
 
 	$command_pool = maybe_build_install_command_pool( 'composer', $plugin, [ 'common' ] );
@@ -89,7 +91,7 @@ if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
 	execute_command_pool( $command_pool );
 
 	if ( $current_target !== $plugin ) {
-		slic_switch_target( $current_target );
+		slic_switch_target( $current_target, $stack_id );
 	}
 }
 

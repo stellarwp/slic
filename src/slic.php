@@ -273,14 +273,15 @@ function get_target_relative_path( $target ) {
 }
 
 /**
- * Returns whether a command line tears a stack down: `stop`, `down` or `stack stop`.
+ * Returns whether a command line tears a stack down: `stop`, `down`, `reset`, `stack stop` or `here reset`.
  *
  * @param array<string> $argv The command line, the script name first.
  *
  * @return bool Whether the command tears a stack down.
  */
 function slic_is_teardown_command( array $argv ) {
-	return in_array( $argv[1] ?? '', [ 'stop', 'down' ], true ) || array_slice( $argv, 1, 2 ) === [ 'stack', 'stop' ];
+	return in_array( $argv[1] ?? '', [ 'stop', 'down', 'reset' ], true )
+		|| in_array( array_slice( $argv, 1, 2 ), [ [ 'stack', 'stop' ], [ 'here', 'reset' ] ], true );
 }
 
 /**
@@ -415,8 +416,10 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	 * project path like the `get_project_local_path()` one in the context of the handling of the `use` command.
 	 */
 	global $argc, $argv;
+	$use_target = null;
 	if ( $argc >= 3 && $argv[1] === 'use' && ! empty( $argv[2] ) ) {
-		$target = (string) ensure_valid_target( $argv[2] );
+		$target     = (string) ensure_valid_target( $argv[2] );
+		$use_target = $target;
 		putenv( "SLIC_CURRENT_PROJECT={$target}" );
 	}
 
@@ -428,15 +431,22 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	}
 
 	$target_path = $skip_target ? '' : get_project_local_path( null, $stack_id );
-	// A worktree's own settings, such as the Docker endpoint it runs on, still apply when its target is gone.
+	// A worktree's own settings, such as the Docker endpoint it runs on, still apply when its target is gone: those of
+	// the subdirectory it uses, as get_project_local_path() resolves it.
 	if ( $skip_target && $stack_id && slic_stacks_is_worktree( $stack_id ) && is_dir( slic_stacks_get( $stack_id )['worktree_full_path'] ?? '' ) ) {
-		$target_path = slic_stacks_get( $stack_id )['worktree_full_path'];
+		$subdir      = (string) getenv( 'SLIC_CURRENT_PROJECT_SUBDIR' );
+		$target_path = slic_stacks_get( $stack_id )['worktree_full_path'] . ( '' !== $subdir ? "/{$subdir}" : '' );
 	}
 	if ( ! empty( $target_path ) ) {
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
-			// From outside, the stack keeps the host directories its state file recorded, not slic's defaults.
+			// From outside, the stack keeps the host directories its state file recorded, not slic's defaults: those
+			// recorded for the saved target only, as `use` can be switching to another one.
 			$recorded = $outside_stack && is_file( $stack_run_file ) ? read_env_file( $stack_run_file ) : [];
+			$subdir   = $recorded['SLIC_CURRENT_PROJECT_SUBDIR'] ?? '';
+			if ( null !== $use_target && $use_target !== ( $recorded['SLIC_CURRENT_PROJECT'] ?? '' ) . ( '' !== $subdir ? "/{$subdir}" : '' ) ) {
+				$recorded = [];
+			}
 			slic_load_target_env_file( $target_path . '/.env.slic.local', $outside_stack, array_intersect_key( $recorded, array_flip( slic_target_mount_keys() ) ) );
 		}
 	}
@@ -597,7 +607,8 @@ function slic_set_php_version( $version, $require_confirm = false, $skip_rebuild
 		$message = $staged_message;
 	}
 
-	$stack = slic_current_stack();
+	// The stack whose settings slic loaded: a SLIC_STACK its target's files set must not name another one.
+	$stack = slic_loaded_stack();
 
 	if ( $stack !== null ) {
 		// We should update the stack settings, not all the stacks.
@@ -752,11 +763,12 @@ function slic_current_stack() {
 				dirname( $detected['full_path'] ) . '/' . $detected['target'],
 				$detected['dir_name'],
 				$detected['branch'],
-				$detected['full_path']
+				$detected['full_path'],
+				$already_registered
 			);
 
 			if ( $worktree_stack_id ) {
-				echo "Registered successfully!\n";
+				echo $already_registered ? "Already registered by another slic; kept as it is.\n" : "Registered successfully!\n";
 
 				return $worktree_stack_id;
 			}
@@ -956,7 +968,17 @@ function slic_switch_target( $target, $stack_id = null ) {
 
 	// Get the stack-specific state file
 	$run_settings_file = get_stack_env_file( $stack_id );
-	$run_environment   = is_file( $run_settings_file ) ? read_env_file( $run_settings_file ) : [];
+
+	// One switch of the stack at a time, from reading its target to saving the new one: two at once could save one
+	// target while the services run with the other's mounts. Not the registry lock: recreating services takes longer than
+	// other slic commands wait for that.
+	$switch_lock = fopen( $run_settings_file . '.lock', 'c' );
+	if ( false === $switch_lock || ! flock( $switch_lock, LOCK_EX ) ) {
+		echo magenta( "Could not lock {$run_settings_file}.lock to switch the target." . PHP_EOL );
+		exit( 1 );
+	}
+
+	$run_environment = is_file( $run_settings_file ) ? read_env_file( $run_settings_file ) : [];
 
 	foreach ( $mount_keys as $key ) {
 		$previous_mounts[ $key ] = $run_environment[ $key ] ?? getenv( $key );
@@ -1048,15 +1070,21 @@ function slic_switch_target( $target, $stack_id = null ) {
 	// Update the state file, and the registry the worktree commands read the target from, under one lock: a concurrent switch must not split them.
 	require_once __DIR__ . '/stacks.php';
 	$registered = slic_stacks_with_lock( static function () use ( $run_settings_file, $env_values, $stack_id, $target ) {
-		write_env_file( $run_settings_file, $env_values, true );
 		$stacks = slic_stacks_list();
+		// Another slic stopped the stack: writing its state file would bring back settings for a stack that is gone.
 		if ( ! isset( $stacks[ $stack_id ] ) ) {
-			return false;
+			return null;
 		}
+		write_env_file( $run_settings_file, $env_values, true );
 		$stacks[ $stack_id ]['target'] = $target;
 
 		return slic_stacks_write_registry( $stacks );
 	} );
+	fclose( $switch_lock );
+	if ( null === $registered ) {
+		echo magenta( "The stack {$stack_id} is no longer registered: it was stopped while this command ran." . PHP_EOL );
+		exit( 1 );
+	}
 	if ( ! $registered ) {
 		echo magenta( "Warning: Could not update stack registry with target." . PHP_EOL );
 		echo magenta( "Worktree commands may not work correctly." . PHP_EOL );

@@ -97,7 +97,8 @@ foreach ( $argv as $index => $arg ) {
 
 // Warn if duplicate --stack flags were provided
 if ( $stack_flag_count > 1 ) {
-	echo colorize( "<yellow>Warning: Multiple --stack flags detected. Using the last one: {$SLIC_STACK_OVERRIDE}</yellow>" . PHP_EOL );
+	// On STDERR: `completion show` prints a script meant to be redirected to a file.
+	fwrite( STDERR, colorize( "<yellow>Warning: Multiple --stack flags detected. Using the last one: {$SLIC_STACK_OVERRIDE}</yellow>" . PHP_EOL ) );
 }
 
 // Validate the stack path exists if --stack was provided
@@ -141,10 +142,19 @@ if ( null !== $SLIC_STACK_OVERRIDE ) {
 	} else {
 		// Regular filesystem path
 		// Normalize the path (remove .., ., etc.)
-		$SLIC_STACK_OVERRIDE = realpath( $SLIC_STACK_OVERRIDE );
+		$real_stack_path = realpath( $SLIC_STACK_OVERRIDE );
+
+		// A registered stack whose directory is gone is named by its ID, so it can still be stopped.
+		if ( false === $real_stack_path ) {
+			require_once __DIR__ . '/src/stacks.php';
+			$stack_path_id   = rtrim( $SLIC_STACK_OVERRIDE, '/' ) ?: '/';
+			$real_stack_path = array_key_exists( $stack_path_id, \StellarWP\Slic\slic_stacks_list() ) ? $stack_path_id : false;
+		}
+		$SLIC_STACK_OVERRIDE = $real_stack_path;
+		unset( $real_stack_path, $stack_path_id );
 
 		// Check if the path exists
-		if ( false === $SLIC_STACK_OVERRIDE || ! file_exists( $SLIC_STACK_OVERRIDE ) ) {
+		if ( false === $SLIC_STACK_OVERRIDE ) {
 			echo colorize( "<magenta>Error: The path specified with --stack does not exist</magenta>" . PHP_EOL );
 			echo colorize( "Path provided: {$original_stack_path}" . PHP_EOL );
 			exit( 1 );

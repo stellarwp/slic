@@ -19,7 +19,8 @@ function command_stop( $stack_id = null, $unregister = true, $forget_endpoint = 
 	// Determine which stack to stop
 	$saved_env = null;
 	if ( null === $stack_id ) {
-		$stack_id = slic_current_stack();
+		// The stack whose settings slic loaded: a SLIC_STACK its target's files set must not name another one.
+		$stack_id = slic_loaded_stack();
 	} else {
 		// slic loaded the settings of the stack it runs in: a named stack needs its own, such as its worktree mount.
 		// Start from the environment slic started with, so no setting of the stack it runs in carries over.

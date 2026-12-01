@@ -71,8 +71,8 @@ if ( 0 === slic_stacks_count() ) {
 	$stack_id = slic_create_first_stack( $cli_name );
 }
 
-// Determine which stack to use
-$stack_id = $stack_id ?? slic_current_stack_or_fail( "Cannot switch target without an active stack." );
+// The stack whose settings slic loaded: a SLIC_STACK the target's files set must not switch another one.
+$stack_id = $stack_id ?? slic_loaded_stack() ?? slic_current_stack_or_fail( "Cannot switch target without an active stack." );
 
 // Check if current stack is a worktree - switching targets is not allowed
 if ( slic_stacks_is_worktree( $stack_id ) ) {

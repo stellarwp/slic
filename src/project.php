@@ -406,8 +406,8 @@ function project_apply_php_version( $slic_env_local, $slic_json, $composer_json 
 		return;
 	}
 
-	// Switch to the PHP version detected from the stack's env file, if any.
-	$stack_id = slic_current_stack();
+	// Switch to the PHP version detected from the env file of the stack slic loaded, if any.
+	$stack_id = slic_loaded_stack();
 	if ( $stack_id !== null ) {
 		$stack_env_file       = slic_stacks_get_state_file( $stack_id );
 		$stack_env_file_lines = read_env_file( $stack_env_file );
