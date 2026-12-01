@@ -1042,6 +1042,11 @@ function slic_stacks_migrate_legacy() {
 		// The settings `debug` and `composer set-version` write to .env.slic.run for all stacks stay there.
 		$global_keys = array_flip( [ 'CLI_VERBOSITY', 'SLIC_COMPOSER_VERSION' ] );
 		$state_file  = slic_stacks_get_state_file( $stack_id );
+		// A 2.x that recorded no build version built the images: writing the state file must not record this version's build.
+		if ( ! is_file( $root_dir . '/.build-version' ) && false === @file_put_contents( $root_dir . '/.build-version', '0.0.1' ) ) {
+			echo magenta( "Could not write {$root_dir}/.build-version. Fix that and run slic again to migrate .env.slic.run." . PHP_EOL );
+			exit( 1 );
+		}
 		write_env_file( $state_file, array_diff_key( $legacy_env, $global_keys ) );
 		write_env_file( $legacy_run_file, array_intersect_key( read_env_file( $legacy_run_file ), $global_keys ) );
 

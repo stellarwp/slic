@@ -257,6 +257,18 @@ class MigrationTest extends BaseTestCase {
 		);
 	}
 
+	public function test_update_prompt_shows_after_migrating_a_2x_install_with_no_build_version(): void {
+		// Older 2.x installs did not record the version their images were built with.
+		unlink( self::slicRoot() . '/.build-version' );
+		$this->slicExec( 'using', $this->dockerMockEnv() );
+
+		$this->assertStringContainsString(
+			'Your slic containers are not up to date',
+			$this->slicExec( 'using', $this->dockerMockEnv() ),
+			'Images built by a 2.x that recorded no build version should still prompt for an update after the migration.'
+		);
+	}
+
 	public function test_migration_stops_no_containers_and_says_how_to(): void {
 		// A default install: docker is `docker`, found on the PATH, and no Docker endpoint is configured.
 		$bin = $this->createTempDir();
