@@ -1365,17 +1365,14 @@ function clone_plugin( $plugin, $branch = null ) {
 
 	echo "Cloning {$plugin}..." . PHP_EOL;
 
-	$repository = git_handle() . '/' . escapeshellcmd( $plugin );
+	$repository = git_handle() . '/' . $plugin;
 
-	$clone_command = sprintf(
-		'git clone %s --recursive git@%s:%s.git %s',
-		null !== $branch ? '-b "' . $branch . '"' : '',
-		git_domain(),
-		$repository,
-		escapeshellcmd( $plugin_path )
-	);
-
-	$clone_status = process_realtime( $clone_command );
+	// No shell: the domain, handle, branch and path, which a target's files can set, each reach git as one argument.
+	$clone_status = process_argv_realtime( array_merge(
+		[ 'git', 'clone' ],
+		null !== $branch ? [ '-b', $branch ] : [],
+		[ '--recursive', '--', 'git@' . git_domain() . ':' . $repository . '.git', $plugin_path ]
+	) );
 
 	if ( 0 !== $clone_status ) {
 		echo magenta( "Could not clone the {$repository} repository; please check your access rights to the repository." );

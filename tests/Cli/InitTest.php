@@ -61,6 +61,27 @@ class InitTest extends BaseTestCase {
 		);
 	}
 
+	public function test_init_clones_the_repository_its_git_domain_names_as_one_argument(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		$binDir     = $this->createTempDir();
+		$log        = $binDir . '/argv.log';
+		file_put_contents( "{$binDir}/git", "#!/bin/sh\nprintf '%s\\n' \"\$@\" > " . escapeshellarg( $log ) . "\nexit 1\n" );
+		chmod( "{$binDir}/git", 0755 );
+		$domain = 'x:y -c core.sshCommand="touch ' . $binDir . '/ran" -c a.b=c';
+
+		// The root `.env.slic` sets the domain: a target's `.env.slic.local` is where another one comes from.
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_GIT_DOMAIN={$domain}\n" );
+		$this->slicExec( 'use test-plugin' );
+
+		$this->slicExec( "init nonexistent 'some branch'", [ 'PATH' => "{$binDir}:" . getenv( 'PATH' ) ] );
+
+		$this->assertSame(
+			[ 'clone', '-b', 'some branch', '--recursive', '--', "git@{$domain}:stellarwp/nonexistent.git" ],
+			array_slice( file( $log, FILE_IGNORE_NEW_LINES ), 0, 6 ),
+			'The git domain should reach git as part of the one repository argument, never as options.'
+		);
+	}
+
 	public function test_init_help_shows_usage(): void {
 		$output = $this->slicExec( 'init help' );
 
