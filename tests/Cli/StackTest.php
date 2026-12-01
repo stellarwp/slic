@@ -225,6 +225,18 @@ class StackTest extends BaseTestCase {
 		$this->assertDockerCalled( '# ps .*\[PATH=' . preg_quote( $binDir, '#' ) . ':#', 'Outside the only stack, the PATH its target sets should not apply.', false );
 	}
 
+	public function test_listing_the_only_stack_from_outside_it_marks_it_current(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$output = $this->slicExec( 'stack list', $this->dockerMockEnv() );
+
+		// `slic using` names the only stack from anywhere, so the list marks it current too.
+		$this->assertStringContainsString( realpath( $stackDir ) . ' <-current', $output );
+	}
+
 	public function test_a_held_registry_lock_does_not_suggest_removing_the_lock_file(): void {
 		// Deleting the lock file while its holder runs lets two processes lock different files and lose an update.
 		$lockFile = self::slicRoot() . '/.env.slic.stacks.lock';
