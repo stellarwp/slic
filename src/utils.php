@@ -785,13 +785,18 @@ function slic_initial_environment() {
 /**
  * Whether slic applies a setting of a target's `.env.slic.local` when the stack is used from outside it: only the settings
  * slic and its Compose files read, so no other, such as PATH, SHELLOPTS or an exported shell function, chooses what runs
- * on the host. The Docker binaries choose executables, so they are left out too.
+ * on the host. The Docker binaries choose executables, so they are left out too, and the user ids apply only as numbers.
  *
- * @param string $key The environment variable name.
+ * @param string $key   The environment variable name.
+ * @param string $value The environment variable value.
  *
  * @return bool Whether the setting applies from outside the stack.
  */
-function slic_is_target_setting_read_from_outside( $key ) {
+function slic_is_target_setting_read_from_outside( $key, $value ) {
+	if ( in_array( $key, [ 'SLIC_UID', 'SLIC_GID', 'UID', 'GID' ], true ) ) {
+		return 1 === preg_match( '/^\d*$/', $value );
+	}
+
 	return 1 === preg_match( '/^((?!SLIC_DOCKER_BIN$|SLIC_DOCKER_COMPOSE_BIN$)SLIC_\w+|XDE|XDH|XDK|XDP|XDEBUG_DISABLE|WORDPRESS_\w+|MYSQL_\w+|COMPOSER_\w+|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_TLS|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PCOV_ENABLED|CLI_VERBOSITY|UID|GID)$/', $key );
 }
 
@@ -803,7 +808,7 @@ function slic_is_target_setting_read_from_outside( $key ) {
  */
 function slic_load_target_env_file( $env_file, $from_outside ) {
 	foreach ( read_env_file( $env_file ) as $key => $value ) {
-		if ( ! $from_outside || slic_is_target_setting_read_from_outside( $key ) ) {
+		if ( ! $from_outside || slic_is_target_setting_read_from_outside( $key, $value ) ) {
 			putenv( "{$key}={$value}" );
 		}
 	}

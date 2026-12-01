@@ -34,4 +34,39 @@ class RunTest extends BaseTestCase {
 		);
 		$this->assertDockerCalled( '#--workdir \S*/test-plugin slic bash -c vendor/bin/codecept run wpunit$#', 'The run command should run the suite with Codeception.' );
 	}
+
+	public function test_run_passes_the_user_its_target_sets_as_one_argument(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/codeception.dist.yml', "paths:\n  tests: tests\n" );
+		$uid = '1000" --privileged --env "INJ=1';
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_UID={$uid}\nSLIC_GID=20\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		// Inside the stack the whole target file applies, so the user is that value, as one argument.
+		$user = $this->runUserArgument( 'run wpunit' );
+		$this->assertStringStartsWith( '1000', $user );
+		$this->assertStringEndsWith( '--privileged --env \"INJ=1:20', $user, 'The whole value should arrive as one argument.' );
+
+		// Outside the only stack a user that is not a number does not apply at all.
+		chdir( $this->createTempDir() );
+		$user = $this->runUserArgument( 'run wpunit' );
+		$this->assertStringNotContainsString( 'privileged', $user );
+		$this->assertDoesNotMatchRegularExpression( '/\s/', $user, 'The user should arrive as one argument.' );
+	}
+
+	/**
+	 * Runs a slic command and returns the argument Docker got after `--user`, failing if it got `--privileged`.
+	 */
+	private function runUserArgument( string $command ): string {
+		$argvLog = $this->createTempDir() . '/argv.log';
+		$this->slicExec( $command, [ 'SLIC_DOCKER_MOCK_ARGV_LOG' => $argvLog ] + $this->dockerMockEnv() );
+		$argv = file( $argvLog, FILE_IGNORE_NEW_LINES );
+
+		$this->assertNotContains( '--privileged', $argv, 'A setting should not add options to the Docker command.' );
+		$user = array_search( '--user', $argv, true );
+		$this->assertNotFalse( $user, 'Docker should get a --user.' );
+
+		return $argv[ $user + 1 ];
+	}
 }

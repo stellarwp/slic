@@ -38,7 +38,7 @@ $status = slic_realtime()(
 		[
 			'exec',
 			'--user',
-			sprintf( '"%s:%s"', getenv( 'SLIC_UID' ), getenv( 'SLIC_GID' ) ),
+			escapeshellarg( getenv( 'SLIC_UID' ) . ':' . getenv( 'SLIC_GID' ) ),
 			'--workdir',
 			escapeshellarg( get_project_container_path() ),
 			'slic',
