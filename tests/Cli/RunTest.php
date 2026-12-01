@@ -55,6 +55,38 @@ class RunTest extends BaseTestCase {
 		$this->assertDoesNotMatchRegularExpression( '/\s/', $user, 'The user should arrive as one argument.' );
 	}
 
+	public static function userCommandProvider(): array {
+		return [
+			'run'                   => [ 'run wpunit' ],
+			'cc'                    => [ 'cc' ],
+			'exec'                  => [ 'exec "whoami"' ],
+			'phpcs'                 => [ 'phpcs' ],
+			'phpcbf'                => [ 'phpcbf' ],
+			'site-cli'              => [ 'site-cli plugin list' ],
+			'composer, in parallel' => [ 'composer install' ],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'userCommandProvider' )]
+	public function test_commands_pass_the_user_their_target_sets_as_one_argument( string $command ): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/codeception.dist.yml', "paths:\n  tests: tests\n" );
+		// A plugin with a `common` directory makes `composer install` run through the parallel command pool.
+		mkdir( $pluginsDir . '/test-plugin/common' );
+		file_put_contents( $pluginsDir . '/test-plugin/composer.json', '{}' );
+		file_put_contents( $pluginsDir . '/test-plugin/common/composer.json', '{}' );
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_UID=1000\" --privileged --env \"INJ=1\nSLIC_GID=20\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->slicExec( 'interactive off' );
+		$this->slicExec( 'build-prompt off' );
+
+		// Inside the stack the whole target file applies: the odd value must still be one argument.
+		$user = $this->runUserArgument( $command );
+
+		$this->assertStringEndsWith( '--privileged --env \"INJ=1:20', $user, 'The whole value should arrive as one argument.' );
+	}
+
 	/**
 	 * Runs a slic command and returns the argument Docker got after `--user`, failing if it got `--privileged`.
 	 */

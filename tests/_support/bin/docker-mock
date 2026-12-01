@@ -12,7 +12,9 @@ fi
 # When SLIC_DOCKER_MOCK_ARGV_LOG is set, each call's arguments are appended to that file one per line, so a test can
 # tell where one argument ends.
 if [ -n "${SLIC_DOCKER_MOCK_ARGV_LOG:-}" ]; then
-	printf '%s\n' "$@" >> "$SLIC_DOCKER_MOCK_ARGV_LOG"
+	# One write per call, so the arguments of calls made in parallel, as by the command pool, do not interleave.
+	argv_block="$(printf '%s\n' "$@")"
+	printf '%s\n' "$argv_block" >> "$SLIC_DOCKER_MOCK_ARGV_LOG"
 fi
 # When SLIC_DOCKER_MOCK_WAIT is set, a call whose arguments match that regular expression waits, up to 10 seconds,
 # for the file SLIC_DOCKER_MOCK_WAIT_FILE to exist, so a test can act while slic is in the middle of a command.
