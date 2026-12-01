@@ -16,6 +16,9 @@ if (!$target) {
     exit(1);
 }
 
+// The current stack can be one a loaded target names; only the loaded stack's settings are already set up.
+$loaded_stack = slic_loaded_stack();
+
 // Get base stack
 $base_stack_id = slic_stacks_get_base_stack_id($stack_id);
 $base_state = slic_stacks_get($base_stack_id);
@@ -25,8 +28,8 @@ echo str_repeat('=', 60) . "\n\n";
 
 echo "Base Stack: $base_stack_id\n";
 echo "  Target: $target\n";
-echo "  Status: " . (slic_stack_is_running($base_stack_id, $stack_id) ? 'running' : 'stopped') . "\n";
-echo "  XDebug Port: " . (slic_stack_xdebug_settings($base_stack_id, $stack_id)['XDP'] ?? $base_state['xdebug_port']) . "\n";
+echo "  Status: " . (slic_stack_is_running($base_stack_id, $loaded_stack) ? 'running' : 'stopped') . "\n";
+echo "  XDebug Port: " . (slic_stack_xdebug_settings($base_stack_id, $loaded_stack)['XDP'] ?? $base_state['xdebug_port']) . "\n";
 echo "\n";
 
 // Show git worktrees
@@ -58,8 +61,8 @@ foreach ($worktrees as $wt_stack_id => $wt_state) {
     echo "  {$wt_state['worktree_dir']}/\n";
     echo "    Branch: {$wt_state['worktree_branch']}\n";
     echo "    Path: {$wt_state['worktree_full_path']}\n";
-    echo "    Status: " . (slic_stack_is_running($wt_stack_id, $stack_id) ? 'running' : 'stopped') . "\n";
-    echo "    XDebug Port: " . (slic_stack_xdebug_settings($wt_stack_id, $stack_id)['XDP'] ?? $wt_state['xdebug_port']) . "\n";
+    echo "    Status: " . (slic_stack_is_running($wt_stack_id, $loaded_stack) ? 'running' : 'stopped') . "\n";
+    echo "    XDebug Port: " . (slic_stack_xdebug_settings($wt_stack_id, $loaded_stack)['XDP'] ?? $wt_state['xdebug_port']) . "\n";
     echo "    Project: {$wt_state['project_name']}\n";
     echo "\n";
 }

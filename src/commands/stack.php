@@ -462,15 +462,16 @@ function command_stack_info( $stack_id = null ) {
 		}
 	}
 
-	$current_stack = slic_current_stack();
-	slic_stack_in_environment( $stack_id, $current_stack, static function () use ( $stack_id ) {
+	// The current stack can be one a loaded target names; only the loaded stack's settings are already set up.
+	$loaded_stack = slic_loaded_stack();
+	slic_stack_in_environment( $stack_id, $loaded_stack, static function () use ( $stack_id ) {
 		return slic_stacks_ensure_ports( $stack_id );
 	} );
 	$updated_stack = slic_stacks_get( $stack_id );
 
 	// Show XDebug configuration since it's always available and it's not allocated by docker.
 	if ( isset( $updated_stack['xdebug_port'], $updated_stack['xdebug_key'] ) ) {
-		$xdebug = slic_stack_xdebug_settings( $stack_id, $current_stack );
+		$xdebug = slic_stack_xdebug_settings( $stack_id, $loaded_stack );
 		$xdebug_port = $xdebug['XDP'] ?? $updated_stack['xdebug_port'];
 		$xdebug_key  = $xdebug['XDK'] ?? $updated_stack['xdebug_key'];
 		echo colorize( "<yellow>XDebug Port:</yellow> <light_cyan>{$xdebug_port}</light_cyan>" . PHP_EOL );
@@ -494,7 +495,7 @@ function command_stack_info( $stack_id = null ) {
 	}
 
 	// Show status: the registry only records how the stack was registered, so ask Docker.
-	$status       = slic_stack_is_running( $stack_id, $current_stack ) ? 'running' : 'stopped';
+	$status       = slic_stack_is_running( $stack_id, $loaded_stack ) ? 'running' : 'stopped';
 	$status_color = $status === 'running' ? 'green' : 'yellow';
 	echo colorize( PHP_EOL . "<yellow>Status:</yellow> <{$status_color}>{$status}</{$status_color}>" . PHP_EOL );
 
