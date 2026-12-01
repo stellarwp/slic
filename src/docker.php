@@ -59,7 +59,7 @@ function docker_compose( array $options = [], $stack_id = null ) {
 	$dc_bin = docker_compose_bin();
 
 	if ( null === $stack_id ) {
-		$stack_id = slic_current_stack();
+		$stack_id = slic_loaded_stack();
 	}
 
 	return static function ( array $command = [] ) use ( $dc_bin, $options, $host_ip, $is_ci, $stack_id ) {
@@ -195,7 +195,7 @@ function slic_stack_array( $filenames_only = false, $stack_id = null ) {
 
 	// Use provided stack_id or fall back to current stack
 	if ( null === $stack_id ) {
-		$stack_id = slic_current_stack();
+		$stack_id = slic_loaded_stack();
 	}
 
 	// Without a container path, which only teardown goes on without, the worktree would be mounted over all of wp-content.
@@ -345,7 +345,7 @@ function get_stack_project_name( $stack_id = null ) {
 		if ( ! function_exists( 'slic_current_stack' ) ) {
 			require_once __DIR__ . '/slic.php';
 		}
-		$stack_id = slic_current_stack();
+		$stack_id = slic_loaded_stack();
 	}
 
 	if ( null === $stack_id ) {

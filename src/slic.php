@@ -488,6 +488,11 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 		putenv( 'COMPOSER_CACHE_DIR=' . cache( '/composer' ) );
 	}
 
+	// Docker calls default to the stack loaded here: should another slic unregister it, the working directory, or the
+	// only stack left, would resolve to another stack.
+	global $SLIC_LOADED_STACK;
+	$SLIC_LOADED_STACK = $stack_id ?: null;
+
 	// WORKTREE SUPPORT: Set worktree-specific environment variables
 	// These variables are used by slic-stack.worktree.yml to mount the worktree directory
 	// into the correct container path, shadowing the base stack's version.
@@ -804,6 +809,27 @@ function slic_current_stack_or_fail( $reason = null ) {
 	}
 
 	return $stack_id;
+}
+
+/**
+ * Returns the stack whose settings slic loaded, the stack its Docker calls default to.
+ *
+ * @return string|null The stack ID, or the current stack when slic loaded none.
+ */
+function slic_loaded_stack() {
+	global $SLIC_LOADED_STACK;
+
+	if ( empty( $SLIC_LOADED_STACK ) ) {
+		return slic_current_stack();
+	}
+
+	// Another slic stopped it: the stack the working directory resolves to now would run with this one's settings.
+	if ( null === slic_stacks_get( $SLIC_LOADED_STACK ) ) {
+		echo magenta( "The stack {$SLIC_LOADED_STACK} is no longer registered: it was stopped while this command ran." . PHP_EOL );
+		exit( 1 );
+	}
+
+	return $SLIC_LOADED_STACK;
 }
 
 /**

@@ -4,6 +4,37 @@ namespace StellarWP\Slic\Test\Cli;
 
 class StartStopTest extends BaseTestCase {
 
+	public function test_start_does_not_switch_to_another_stack_when_its_own_is_stopped_while_it_runs(): void {
+		$other = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		$stack = realpath( $this->setUpPluginsDir() );
+		$log   = $this->dockerMockLogEnv();
+		$tmp   = $this->createTempDir();
+		// The mock holds `start` at its first `ps` until the test has stopped the stack from another slic.
+		$env   = [ 'SLIC_DOCKER_MOCK_WAIT' => ' ps', 'SLIC_DOCKER_MOCK_WAIT_FILE' => $tmp . '/release' ] + $log;
+
+		$pid = (int) $this->slicExec( 'start > ' . escapeshellarg( $tmp . '/start.out' ) . ' 2>&1 & echo $!', $env );
+		try {
+			for ( $i = 0; $i < 50 && ! preg_grep( '/ ps/', (array) @file( $log['SLIC_DOCKER_MOCK_LOG'] ) ); $i++ ) {
+				usleep( 100000 );
+			}
+			$this->slicExec( 'stack stop ' . escapeshellarg( $stack ), $this->dockerMockEnv() );
+		} finally {
+			touch( $tmp . '/release' );
+			for ( $i = 0; $i < 100 && posix_kill( $pid, 0 ); $i++ ) {
+				usleep( 100000 );
+			}
+		}
+		$output = (string) file_get_contents( $tmp . '/start.out' );
+
+		$this->assertDockerCalled(
+			'/-p ' . preg_quote( 'slic_' . substr( md5( $other ), 0, 8 ), '/' ) . ' /',
+			'start should not run Docker for another stack.' . PHP_EOL . $output,
+			false
+		);
+		$this->assertStringNotContainsString( 'All containers are running', $output );
+		$this->assertStringContainsString( 'no longer registered', $output );
+	}
+
 	public function test_start_runs_without_error(): void {
 		$this->setUpPluginsDir();
 
