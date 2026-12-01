@@ -301,6 +301,22 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# up .*\[DOCKER_CONTEXT=\]$#', 'Once stopped, the stack should start on the Docker endpoint its target now names.' );
 	}
 
+	public function test_a_stack_whose_docker_daemon_is_only_down_is_not_forgotten(): void {
+		$this->startOnAnEndpointThenSwitchToAnother();
+		// The context still exists, its daemon is not running: the stack's containers and volumes can still be there.
+		$down = [ 'SLIC_DOCKER_MOCK_DOWN_CONTEXT' => 'remote-box' ];
+
+		$output = $this->slicExec( 'stack stop all -y; echo "exit=$?"', $down + $this->dockerMockEnv() );
+
+		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail while the Docker endpoint the stack was started on is only down.' );
+		$this->assertStringContainsString( 'DOCKER_CONTEXT=remote-box', $output, 'slic should say which Docker endpoint the stack is still on.' );
+		$this->assertStringContainsString( 'Target: beta', $this->slicExec( 'stack list', $this->dockerMockEnv() ), 'The stack should stay registered.' );
+
+		$this->slicExec( 'start', $down + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertDockerCalled( '# up #', 'The stack should not be started on another Docker endpoint while its containers may still run on the first.', false );
+	}
+
 	public function test_a_stack_that_fails_to_come_down_on_a_reachable_docker_endpoint_is_still_not_started_on_another(): void {
 		$this->startOnAnEndpointThenSwitchToAnother();
 

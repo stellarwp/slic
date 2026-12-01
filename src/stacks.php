@@ -1132,7 +1132,7 @@ function slic_stacks_record_docker_endpoint( $stack_id ) {
 
 	// Its containers may still run on the recorded endpoint: recording this one would leave them there when it is torn down.
 	if ( $recorded ) {
-		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . slic_stacks_describe_docker_endpoint( $recorded ) . "): run `slic stop` to bring them down there, or to forget that endpoint if it can no longer be reached, then run this command again." . PHP_EOL );
+		echo magenta( 'This stack\'s containers were created on another Docker endpoint (' . slic_stacks_describe_docker_endpoint( $recorded ) . "): run `slic stop` to bring them down there (or to forget that endpoint if its Docker context no longer exists), then run this command again." . PHP_EOL );
 		exit( 1 );
 	}
 

@@ -27,6 +27,12 @@ if [ -n "${SLIC_DOCKER_MOCK_MISSING_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "
 	echo "context \"$DOCKER_CONTEXT\" does not exist" >&2
 	exit 1
 fi
+# When SLIC_DOCKER_MOCK_DOWN_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as when the context exists but its
+# daemon is not running; `context inspect` reads only the local configuration, so it still succeeds.
+if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ] && [ "${1:-} ${2:-}" != 'context inspect' ]; then
+	echo "Cannot connect to the Docker daemon" >&2
+	exit 1
+fi
 # When SLIC_DOCKER_MOCK_FAIL is set, a call whose arguments match that regular expression fails.
 if [ -n "${SLIC_DOCKER_MOCK_FAIL:-}" ] && [[ "$*" =~ $SLIC_DOCKER_MOCK_FAIL ]]; then
 	exit 1
