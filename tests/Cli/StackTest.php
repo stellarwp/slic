@@ -237,6 +237,26 @@ class StackTest extends BaseTestCase {
 		$this->assertStringContainsString( realpath( $stackDir ) . ' <-current', $output );
 	}
 
+	public function test_listing_stacks_looks_up_the_stack_the_loaded_target_names_with_its_own_settings(): void {
+		$otherDir = $this->setUpPluginsDir( 'other-plugin' );
+		file_put_contents( $otherDir . '/other-plugin/.env.slic.local', "DOCKER_HOST=tcp://b-host:2375\n" );
+		$this->slicExec( 'use other-plugin', $this->dockerMockEnv() );
+		$otherStack = realpath( $otherDir );
+		// Run from a stack whose target names the other stack, so that one is current but this one's settings are loaded.
+		$stackDir = $this->setUpPluginsDir();
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "SLIC_STACK={$otherStack}\n" );
+
+		$output = $this->slicExec( 'stack list', $this->dockerMockLogEnv( [ 'DOCKER_HOST' ] ) );
+
+		$this->assertStringContainsString( $otherStack . ' <-current', $output );
+		$project = preg_quote( 'slic_' . substr( md5( $otherStack ), 0, 8 ), '#' );
+		$this->assertDockerCalled(
+			"#project={$project}\\b.*\\[DOCKER_HOST=tcp://b-host:2375\\]$#",
+			'The stack the loaded target names should be looked up with its own Docker endpoint.'
+		);
+	}
+
 	public function test_the_only_stack_stopped_from_outside_it_does_not_take_the_home_its_target_sets(): void {
 		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
 		$stackDir = $this->setUpPluginsDir();

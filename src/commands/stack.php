@@ -119,6 +119,8 @@ function command_stack_list() {
  */
 function slic_display_stacks_nested() {
 	$current_stack = slic_current_stack();
+	// The current stack can be one a loaded target names; only the loaded stack's settings are already set up.
+	$loaded_stack = slic_loaded_stack();
 	$stacks = slic_stacks_list();
 
 	// Separate base stacks and worktrees
@@ -145,24 +147,24 @@ function slic_display_stacks_nested() {
 
 	foreach ( $base_stacks as $stack_id => $state ) {
 		// Check if containers are actually running
-		$is_running = slic_stack_is_running( $stack_id, $current_stack );
+		$is_running = slic_stack_is_running( $stack_id, $loaded_stack );
 		$status_icon = $is_running ? green( '●' ) : '○';
 		$status_label = $is_running ? green( 'Running' ) : 'Stopped';
 
 		echo "$status_icon $status_label  $stack_id" . ($stack_id === $current_stack ? ' <-current' : '') . "\n";
 		echo "    Target: " . ( $state['target'] ?? 'none' ) . "\n";
-		echo "    XDebug: " . ( slic_stack_xdebug_settings( $stack_id, $current_stack )['XDP'] ?? $state['xdebug_port'] ) . "\n";
+		echo "    XDebug: " . ( slic_stack_xdebug_settings( $stack_id, $loaded_stack )['XDP'] ?? $state['xdebug_port'] ) . "\n";
 
 		// Show worktrees if any
 		if ( isset( $worktree_map[ $stack_id ] ) ) {
 			echo "    Worktrees:\n";
 
 			foreach ( $worktree_map[ $stack_id ] as $wt_id => $wt_state ) {
-				$wt_is_running = slic_stack_is_running( $wt_id, $current_stack );
+				$wt_is_running = slic_stack_is_running( $wt_id, $loaded_stack );
 				$wt_status_icon = $wt_is_running ? green( '●' ) : '○';
 				$wt_status_label = $wt_is_running ? green( 'Running' ) : 'Stopped';
 				echo "      $wt_status_icon $wt_status_label  {$wt_state['worktree_dir']} ({$wt_state['worktree_branch']})" . ($wt_id === $current_stack ? ' <-current' : '') . "\n";
-				echo "         XDebug: " . ( slic_stack_xdebug_settings( $wt_id, $current_stack )['XDP'] ?? $wt_state['xdebug_port'] ) . "\n";
+				echo "         XDebug: " . ( slic_stack_xdebug_settings( $wt_id, $loaded_stack )['XDP'] ?? $wt_state['xdebug_port'] ) . "\n";
 			}
 		}
 
