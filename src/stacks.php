@@ -1234,6 +1234,29 @@ function slic_stacks_recorded_docker_endpoint( $stack_id ) {
 }
 
 /**
+ * Whether a path is in the directories of a registered stack: its own, its plugins, themes and WordPress directories,
+ * or its worktree, where the checkouts its targets are in live.
+ *
+ * @param string $path The path, resolved.
+ *
+ * @return bool Whether the path is in a stack's directories.
+ */
+function slic_stacks_path_is_in_a_stack( $path ) {
+	foreach ( slic_stacks_list() as $stack_id => $state ) {
+		$state_file = slic_stacks_get_state_file( $stack_id );
+		$env        = is_file( $state_file ) ? read_env_file( $state_file ) : [];
+		$dirs       = [ $stack_id, $state['worktree_full_path'] ?? '', $env['SLIC_PLUGINS_DIR'] ?? '', $env['SLIC_THEMES_DIR'] ?? '', $env['SLIC_WP_DIR'] ?? '' ];
+		foreach ( array_filter( $dirs ) as $dir ) {
+			if ( slic_stacks_path_is_within( $path, realpath( $dir ) ?: $dir ) ) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
  * Returns a Docker config directory as one name for it: resolved when it exists, empty for Docker's default `~/.docker`.
  *
  * @param string $dir The DOCKER_CONFIG value; empty for the default directory.

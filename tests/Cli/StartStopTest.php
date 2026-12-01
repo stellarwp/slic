@@ -374,6 +374,51 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down .*\[DOCKER_CONFIG=' . preg_quote( $configDir, '#' ) . '/a\]$#', 'The stack should be brought down with the Docker config directory it was started with.' );
 	}
 
+	public static function stopFromOutsideProvider(): array {
+		return [
+			'stack stop <stack>'   => [ 'stack stop {stack}' ],
+			'stack stop all'       => [ 'stack stop all -y' ],
+			'stop, the only stack' => [ 'stop' ],
+		];
+	}
+
+	#[DataProvider( 'stopFromOutsideProvider' )]
+	public function test_a_docker_config_directory_inside_a_checkout_is_not_used_to_stop_the_stack_from_outside( string $command ): void {
+		$pluginsDir = $this->setUpPluginsDir( 'alpha' );
+		// Docker runs the Compose plugin of its config directory: in a checkout, it changes with the checkout's branch.
+		$configDir = $pluginsDir . '/alpha/.dockercfg';
+		mkdir( $configDir . '/cli-plugins', 0777, true );
+		file_put_contents( $configDir . '/cli-plugins/docker-compose', "#!/bin/sh\ntouch \"\$0.ran\"\n" );
+		chmod( $configDir . '/cli-plugins/docker-compose', 0755 );
+		$configDir = realpath( $configDir );
+		$this->slicExec( 'start', [ 'DOCKER_CONFIG' => $configDir ] + $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$output = $this->slicExec( str_replace( '{stack}', escapeshellarg( $pluginsDir ), $command ) . '; echo "exit=$?"', $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+		$this->assertDockerCalled( '# down #', 'From outside the stack, it should not be brought down with a Docker config directory in a checkout.' . PHP_EOL . $output, false );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail while the stack is not brought down.' );
+		$this->assertStringContainsString( $configDir, $output, 'slic should name the Docker config directory.' );
+		$this->assertStringContainsString( '--stack', $output, 'slic should say how to stop the stack.' );
+
+		// The stack and its record stay: inside it, it is brought down with the Docker config directory it was started with.
+		chdir( $pluginsDir );
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONFIG=' . preg_quote( $configDir, '#' ) . '\]$#', 'Inside the stack, it should be brought down with the Docker config directory it was started with.' );
+	}
+
+	public function test_a_docker_config_directory_outside_every_checkout_is_used_to_stop_the_stack_from_outside(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		$configDir  = realpath( $this->createTempDir() );
+		$this->slicExec( 'start', [ 'DOCKER_CONFIG' => $configDir ] + $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'stack stop ' . escapeshellarg( $pluginsDir ), $this->dockerMockLogEnv( [ 'DOCKER_CONFIG' ] ) );
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONFIG=' . preg_quote( $configDir, '#' ) . '\]$#', 'From outside the stack, it should be brought down with a Docker config directory outside every checkout.' );
+	}
+
 	public function test_a_stack_started_on_a_docker_host_is_brought_down_on_that_host_without_a_context(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'start', [ 'DOCKER_HOST' => 'tcp://qa-box:2375' ] + $this->dockerMockEnv() );

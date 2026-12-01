@@ -1478,6 +1478,15 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 	$recorded_stack_id = $stack_id ?: slic_loaded_stack();
 	$recorded          = $recorded_stack_id ? slic_stacks_recorded_docker_endpoint( $recorded_stack_id ) : [];
 
+	// Docker runs the Compose plugin of its config directory: from outside the stack, one in a checkout would let the
+	// checkout choose what runs on the host, unless the environment slic runs in names it already.
+	$config = $recorded['SLIC_STARTED_DOCKER_CONFIG'] ?? '';
+	if ( '' !== $config && slic_docker_config_dir( (string) getenv( 'DOCKER_CONFIG' ) ) !== $config && slic_stack_is_used_from_outside( $recorded_stack_id ) && slic_stacks_path_is_in_a_stack( $config ) ) {
+		echo magenta( "This stack was started with the Docker config directory {$config}, inside a stack's directories, and Docker runs the Compose plugin there: slic uses it only inside the stack. Run the command inside the stack, or with --stack, to bring the stack down." . PHP_EOL );
+
+		return 1;
+	}
+
 	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
 	$current = [];
 	foreach ( $recorded as $started_key => $value ) {
