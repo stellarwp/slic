@@ -1125,7 +1125,7 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 
 	$endpoint = slic_docker_current_endpoint();
 	if ( null === $endpoint ) {
-		echo magenta( 'slic could not tell which Docker endpoint this command would use: `docker context show` failed or printed nothing, and no DOCKER_HOST is set. Check that `docker context show` prints the context you mean to use, then run the command again.' . PHP_EOL );
+		echo magenta( 'slic could not tell which Docker endpoint this command would use: with no DOCKER_HOST set, Docker did not say which context it uses or which host that context points at. Check that `docker context show` prints the context you mean to use and `docker context inspect` its host, then run the command again.' . PHP_EOL );
 		exit( 1 );
 	}
 	$current = $endpoint;
@@ -1136,6 +1136,10 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
 			$current["SLIC_STARTED_{$key}"] = (string) getenv( $key );
 		}
 		ksort( $current );
+	}
+	if ( $recorded && ! isset( $recorded['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ) ) {
+		// Earlier builds recorded no host for the context.
+		unset( $current['SLIC_STARTED_DOCKER_CONTEXT_HOST'] );
 	}
 	ksort( $recorded );
 	if ( $recorded === $current ) {
@@ -1155,8 +1159,9 @@ function slic_stacks_record_docker_endpoint( $stack_id, $creates = true ) {
  * Returns the Docker endpoint Compose would use now, keyed as slic records it.
  *
  * @return array<string,string>|null DOCKER_HOST and its TLS settings, the Docker config directory, empty for the default
- *                                   one, and the context Docker resolves, keyed `SLIC_STARTED_<setting>`; null when Docker
- *                                   does not say which context it resolves and no DOCKER_HOST is set.
+ *                                   one, the context Docker resolves and the host it points at, keyed
+ *                                   `SLIC_STARTED_<setting>`; null when, with no DOCKER_HOST set, Docker does not say which
+ *                                   context it resolves or which host that context points at.
  */
 function slic_docker_current_endpoint() {
 	$endpoint = [];
@@ -1175,6 +1180,16 @@ function slic_docker_current_endpoint() {
 	} elseif ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] ) {
 		// Neither a context nor a host names the endpoint.
 		return null;
+	}
+
+	// `docker context update` can point a context at another daemon: the host it points at names the endpoint too.
+	$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = $endpoint['SLIC_STARTED_DOCKER_HOST'];
+	if ( '' === $endpoint['SLIC_STARTED_DOCKER_HOST'] ) {
+		exec( $docker . ' context inspect ' . escapeshellarg( $endpoint['SLIC_STARTED_DOCKER_CONTEXT'] ) . ' --format ' . escapeshellarg( '{{.Endpoints.docker.Host}}' ) . ' 2>/dev/null', $host, $status );
+		$endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] = 0 === $status ? trim( $host[0] ?? '' ) : '';
+		if ( '' === $endpoint['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ) {
+			return null;
+		}
 	}
 	ksort( $endpoint );
 
@@ -1229,7 +1244,7 @@ function slic_stacks_forget_docker_endpoint( $stack_id ) {
 function slic_stacks_recorded_docker_endpoint( $stack_id ) {
 	$state_file = slic_stacks_get_state_file( $stack_id );
 	$keys       = [];
-	foreach ( array_merge( slic_docker_endpoint_keys(), [ 'DOCKER_CONFIG' ] ) as $key ) {
+	foreach ( array_merge( slic_docker_endpoint_keys(), [ 'DOCKER_CONFIG', 'DOCKER_CONTEXT_HOST' ] ) as $key ) {
 		$keys["SLIC_STARTED_{$key}"] = true;
 	}
 

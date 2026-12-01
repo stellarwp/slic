@@ -44,6 +44,19 @@ if [ "${1:-} ${2:-}" = 'context show' ]; then
 	echo "${DOCKER_CONTEXT:-${SLIC_DOCKER_MOCK_CURRENT_CONTEXT:-default}}"
 	exit 0
 fi
+# `context inspect <name> --format '{{.Endpoints.docker.Host}}'` prints the host of that context, after a leading
+# `--context <name>` too: the one SLIC_DOCKER_MOCK_CONTEXT_HOSTS maps it to, as "qa-a=unix:///a.sock,qa-b=tcp://b:2375",
+# else the local socket.
+args=("$@")
+[ "${1:-}" = '--context' ] && args=("${@:3}")
+if [ "${args[0]:-} ${args[1]:-}" = 'context inspect' ]; then
+	host='unix:///var/run/docker.sock'
+	for pair in ${SLIC_DOCKER_MOCK_CONTEXT_HOSTS//,/ }; do
+		[ "${pair%%=*}" = "${args[2]:-}" ] && host="${pair#*=}"
+	done
+	echo "$host"
+	exit 0
+fi
 # When SLIC_DOCKER_MOCK_DOWN_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as when the context exists but its
 # daemon is not running.
 if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ]; then

@@ -436,6 +436,31 @@ class StartStopTest extends BaseTestCase {
 		$this->assertDockerCalled( '# down #', 'The stack should still be brought down.' );
 	}
 
+	public function test_a_stack_is_not_brought_down_once_its_docker_context_points_at_another_host(): void {
+		$this->setUpPluginsDir();
+		$onA = [ 'SLIC_DOCKER_MOCK_CURRENT_CONTEXT' => 'qa-a', 'SLIC_DOCKER_MOCK_CONTEXT_HOSTS' => 'qa-a=unix:///a.sock' ];
+		$this->slicExec( 'start', $onA + $this->dockerMockEnv() );
+		// `docker context update qa-a` points the context the stack was started on at another daemon.
+		$repointed = [ 'SLIC_DOCKER_MOCK_CONTEXT_HOSTS' => 'qa-a=tcp://qa-b:2375' ] + $onA;
+
+		$output = $this->slicExec( 'dc up -d; echo "exit=$?"', $repointed + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# up #', 'The stack should not be started on the daemon its context now points at.' . PHP_EOL . $output, false );
+
+		$output = $this->slicExec( 'stop; echo "exit=$?"', $repointed + $this->dockerMockLogEnv() );
+
+		$this->assertDockerCalled( '# down #', 'The stack should not be brought down on the daemon its context now points at.' . PHP_EOL . $output, false );
+		$this->assertStringNotContainsString( 'exit=0', $output, 'Stopping should fail while the stack is not brought down.' );
+		$this->assertStringContainsString( 'unix:///a.sock', $output, 'slic should name the host the stack was started on.' );
+		$this->assertStringContainsString( 'tcp://qa-b:2375', $output, 'slic should name the host the context now points at.' );
+
+		// The record stays: once the context points at the same host again, the stack is brought down there.
+		$output = $this->slicExec( 'stop; echo "exit=$?"', $onA + $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'Stopping should succeed on the same host.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=qa-a\]$#', 'The stack should be brought down on the context it was started on.' );
+	}
+
 	public function test_a_stack_started_on_a_docker_host_is_brought_down_on_that_host_without_a_context(): void {
 		$this->setUpPluginsDir();
 		$this->slicExec( 'start', [ 'DOCKER_HOST' => 'tcp://qa-box:2375' ] + $this->dockerMockEnv() );
@@ -600,6 +625,18 @@ class StartStopTest extends BaseTestCase {
 
 		$this->assertStringContainsString( 'exit=0', $output, 'A stack recorded by an earlier build should start on the same endpoint.' . PHP_EOL . $output );
 		$this->assertDockerCalled( '# up #', 'A stack recorded by an earlier build should start on the same endpoint.' );
+	}
+
+	public function test_a_stack_recorded_with_no_docker_context_host_keeps_working_on_the_same_docker_endpoint(): void {
+		$pluginsDir = $this->setUpPluginsDir();
+		// Builds before the context's host was recorded wrote the Docker config directory and the context Docker resolves.
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( realpath( $pluginsDir ) ), 0, 8 );
+		file_put_contents( $stateFile, "\nSLIC_STARTED_DOCKER_CERT_PATH=\nSLIC_STARTED_DOCKER_CONFIG=\nSLIC_STARTED_DOCKER_CONTEXT=default\nSLIC_STARTED_DOCKER_HOST=\nSLIC_STARTED_DOCKER_TLS=\nSLIC_STARTED_DOCKER_TLS_VERIFY=\n", FILE_APPEND );
+
+		$output = $this->slicExec( 'dc up -d; echo "exit=$?"', $this->dockerMockLogEnv() );
+
+		$this->assertStringContainsString( 'exit=0', $output, 'A stack recorded with no context host should run on the same endpoint.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '# up -d$#', 'A stack recorded with no context host should run on the same endpoint.' );
 	}
 
 	public static function sameDockerConfigDirectoryProvider(): array {

@@ -1489,7 +1489,7 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 
 	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
 	$current = [];
-	foreach ( $recorded as $started_key => $value ) {
+	foreach ( array_diff_key( $recorded, [ 'SLIC_STARTED_DOCKER_CONTEXT_HOST' => true ] ) as $started_key => $value ) {
 		$key             = substr( $started_key, strlen( 'SLIC_STARTED_' ) );
 		$current[ $key ] = getenv( $key );
 		// A recorded DOCKER_HOST names the endpoint itself: the context Docker resolved alongside it is only `default`.
@@ -1499,11 +1499,22 @@ function teardown_stack( $passive = false, $stack_id = null ) {
 		putenv( '' === $value ? $key : "{$key}={$value}" );
 	}
 
-	$status = ( $passive ? slic_passive( $stack_id ) : slic_realtime( $stack_id ) )( [ 'down', '--volumes', '--remove-orphans' ] );
+	// A context `docker context update` pointed at another daemon since no longer reaches the stack's containers.
+	$started_on = $recorded['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ?? '';
+	$now_on     = '' === $started_on ? '' : ( slic_docker_current_endpoint()['SLIC_STARTED_DOCKER_CONTEXT_HOST'] ?? '' );
+	$status     = '' !== $now_on && $now_on !== $started_on
+		? null
+		: ( $passive ? slic_passive( $stack_id ) : slic_realtime( $stack_id ) )( [ 'down', '--volumes', '--remove-orphans' ] );
 
 	// What runs next, as the start of a restart, runs on the endpoint the target names.
 	foreach ( $current as $key => $value ) {
 		putenv( false === $value ? $key : "{$key}={$value}" );
+	}
+
+	if ( null === $status ) {
+		echo magenta( "This stack was started on the Docker context {$recorded['SLIC_STARTED_DOCKER_CONTEXT']} when it pointed at {$started_on}; it points at {$now_on} now, so the stack was not brought down there. " . slic_stacks_docker_endpoint_advice() . PHP_EOL );
+
+		return 1;
 	}
 
 	if ( $recorded ) {
