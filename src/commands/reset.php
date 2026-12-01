@@ -50,10 +50,10 @@ if ( null !== $stack_id ) {
 	$stack_state_file = slic_stacks_get_state_file( $stack_id );
 	$stack            = slic_stacks_get( $stack_id );
 
-	if ( slic_stacks_is_worktree( $stack_id ) && isset( $stack['base_stack_id'], $stack['worktree_target'] ) ) {
+	if ( slic_stacks_is_worktree( $stack_id ) && isset( $stack['base_stack_id'], $stack['worktree_target'], $stack['worktree_full_path'] ) ) {
 		// A worktree's settings hold its base stack directories and target: put them back as `worktree add` wrote them.
 		echo "Resetting {$stack_state_file} ... ";
-		slic_stacks_write_worktree_state_file( $stack_id, $stack['base_stack_id'], $stack['worktree_target'] );
+		slic_stacks_write_worktree_state_file( $stack_id, $stack['base_stack_id'], $stack['worktree_target'], $stack['worktree_full_path'] );
 		echo light_cyan( 'done' ) . PHP_EOL;
 	} else {
 		echo "Removing {$stack_state_file} ... ";

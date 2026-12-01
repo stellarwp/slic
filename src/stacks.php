@@ -92,9 +92,10 @@ function slic_stacks_register_locked($stack_id, array $state) {
  * @param string $worktree_stack_id The worktree stack identifier.
  * @param string $base_stack_id The base stack identifier.
  * @param string $target The target the worktree is a checkout of.
+ * @param string $worktree_full_path The path to the worktree directory.
  * @return string The path to the written state file.
  */
-function slic_stacks_write_worktree_state_file($worktree_stack_id, $base_stack_id, $target) {
+function slic_stacks_write_worktree_state_file($worktree_stack_id, $base_stack_id, $target, $worktree_full_path) {
 	$base_state_file = slic_stacks_get_state_file($base_stack_id);
 	$base_env = is_file($base_state_file) ? read_env_file($base_state_file) : [];
 	$state_file = slic_stacks_get_state_file($worktree_stack_id);
@@ -122,6 +123,14 @@ function slic_stacks_write_worktree_state_file($worktree_stack_id, $base_stack_i
 				$state[$key] = $base_env[$key];
 			}
 		}
+	}
+
+	// Run on the PHP version the worktree's checkout selects, as `slic use` would; its .env.slic.local still overrides it on every run.
+	$subdir = $state['SLIC_CURRENT_PROJECT_SUBDIR'] ?? '';
+	$config = project_read_config($worktree_full_path . ($subdir ? "/{$subdir}" : ''));
+	$php_version = null === $config ? null : project_get_php_version($config[1], $config[2]);
+	if ($php_version) {
+		$state['SLIC_PHP_VERSION'] = $php_version;
 	}
 
 	write_env_file($state_file, $state);

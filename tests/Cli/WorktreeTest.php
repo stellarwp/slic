@@ -740,6 +740,27 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_reset_in_a_worktree_keeps_the_php_version_its_checkout_selects(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->commitFile( $pluginDir, 'slic.json', '{"phpVersion": "8.1"}' );
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+
+		chdir( $pluginDir . '-feature-x' );
+		try {
+			$reset  = $this->slicExec( 'reset', $this->dockerMockEnv() );
+			$output = $this->slicExec( 'php-version', $this->dockerMockEnv() );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringContainsString(
+			'PHP version currently set to 8.1',
+			$output,
+			'slic reset in a worktree should keep the PHP version its slic.json selects.' . PHP_EOL . $reset
+		);
+	}
+
 	public function test_a_worktree_stack_uses_the_composer_cache_set_on_its_base_stack(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		$cacheDir  = $this->createTempDir();
