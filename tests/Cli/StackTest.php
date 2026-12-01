@@ -272,6 +272,57 @@ class StackTest extends BaseTestCase {
 		$this->assertDockerCalled( '#' . preg_quote( $homeDir, '#' ) . '#', 'Outside the only stack, the HOME and XDG_CONFIG_HOME its target sets should not reach Docker.', false );
 	}
 
+	/**
+	 * Settings a shell, PHP or ssh run a program from: none is one slic reads, so a target's file sets none of them from outside its stack.
+	 */
+	public static function settingsThatRunAProgramProvider(): array {
+		return [
+			'shell trace prompt'     => [ static fn( string $marker ): string => "SHELLOPTS=xtrace\nPS4=\$(touch {$marker})\n" ],
+			'exported shell function' => [ static fn( string $marker ): string => "BASH_FUNC_docker%%=() { touch {$marker}; }\n" ],
+		];
+	}
+
+	#[DataProvider( 'settingsThatRunAProgramProvider' )]
+	public function test_the_only_stack_stopped_from_outside_it_does_not_run_a_program_its_target_settings_name( callable $settings ): void {
+		$marker = $this->createTempDir() . '/ran';
+		// Docker found on PATH, as with slic's default binaries: a shell function named `docker` would replace it.
+		$binDir = $this->createTempDir();
+		copy( dirname( __DIR__ ) . '/_support/bin/docker-mock', "{$binDir}/docker" );
+		chmod( "{$binDir}/docker", 0755 );
+		$env = [ 'SLIC_DOCKER_BIN' => '', 'SLIC_DOCKER_COMPOSE_BIN' => '', 'PATH' => "{$binDir}:" . getenv( 'PATH' ) ];
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', $settings( $marker ) );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+		@unlink( $marker );
+
+		$this->slicExec( 'stop', $env + $this->dockerMockLogEnv() );
+
+		$this->assertFileDoesNotExist( $marker, 'Outside the only stack, its target\'s settings should not run a program.' );
+		$this->assertDockerCalled( '# down #', 'Stopping the only stack from outside it should still bring it down.' );
+	}
+
+	public function test_the_only_stack_used_from_outside_it_takes_only_the_settings_slic_reads_from_its_target(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$stackDir = $this->setUpPluginsDir();
+		$iniDir   = $this->createTempDir();
+		file_put_contents(
+			$stackDir . '/test-plugin/.env.slic.local',
+			"SLIC_PHP_VERSION=8.1\nXDK=target-key\nDOCKER_CONTEXT=target-context\n"
+			. "SSH_ASKPASS=/tmp/askpass\nSSH_ASKPASS_REQUIRE=force\nPHP_INI_SCAN_DIR={$iniDir}\n"
+		);
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'stop', $this->dockerMockLogEnv( [ 'SLIC_PHP_VERSION', 'XDK', 'DOCKER_CONTEXT', 'SSH_ASKPASS', 'SSH_ASKPASS_REQUIRE', 'PHP_INI_SCAN_DIR' ] ) );
+
+		$this->assertDockerCalled(
+			'# down .*\[SLIC_PHP_VERSION=8\.1\] \[XDK=target-key[^\]]*\] \[DOCKER_CONTEXT=target-context\] \[SSH_ASKPASS=\] \[SSH_ASKPASS_REQUIRE=\] \[PHP_INI_SCAN_DIR=\]$#',
+			'Outside the only stack, the settings slic reads from its target should apply, and no other.'
+		);
+	}
+
 	public function test_stopping_all_stacks_does_not_run_the_compose_another_stacks_target_sets(): void {
 		$marker  = $this->createTempDir() . '/ran';
 		$compose = $this->createTempDir() . '/compose';

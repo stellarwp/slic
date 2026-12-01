@@ -352,7 +352,6 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	if ( file_exists( $root_dir . '/.env.slic.local' ) ) {
 		load_env_file( $root_dir . '/.env.slic.local' );
 	}
-	$host_env = getenv();
 
 	$configured_mounts = [];
 	foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
@@ -378,7 +377,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	if ( ! $stack_id ) {
 		$stack_id = slic_current_stack();
 	}
-	// The only registered stack is used from anywhere, and another stack is torn down from it: from outside a stack, its target's files do not choose host executables.
+	// The only registered stack is used from anywhere, and another stack is torn down from it: from outside a stack, only the settings slic reads apply from its target's file.
 	$outside_stack = $stack_id && slic_stack_is_used_from_outside( $stack_id );
 
 	if ( $stack_id ) {
@@ -436,12 +435,8 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	if ( ! empty( $target_path ) ) {
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
-			load_env_file( $target_path . '/.env.slic.local' );
+			slic_load_target_env_file( $target_path . '/.env.slic.local', $outside_stack );
 		}
-	}
-
-	if ( $outside_stack ) {
-		slic_restore_host_executable_settings( $host_env );
 	}
 
 	// A stack is torn down on the Docker endpoint its containers were created on, whichever target it uses now.
@@ -1000,13 +995,9 @@ function slic_switch_target( $target, $stack_id = null ) {
 	$target_path = get_project_local_path( $full_target );
 
 	// Automatic site-layout values are defaults; target-local configuration remains authoritative.
-	$host_env = getenv();
 	if ( file_exists( $target_path . '/.env.slic.local' ) ) {
-		load_env_file( $target_path . '/.env.slic.local' );
-	}
-	// From outside the stack, the target's files do not choose host executables, as in setup_slic_env().
-	if ( slic_stack_is_used_from_outside( $stack_id ) ) {
-		slic_restore_host_executable_settings( $host_env );
+		// From outside the stack, only the settings slic reads apply, as in setup_slic_env().
+		slic_load_target_env_file( $target_path . '/.env.slic.local', slic_stack_is_used_from_outside( $stack_id ) );
 	}
 
 	foreach ( $mount_keys as $key ) {

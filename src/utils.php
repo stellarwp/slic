@@ -783,26 +783,29 @@ function slic_initial_environment() {
 }
 
 /**
- * Whether a setting chooses the executables slic, or the programs it runs, start on the host: PATH, the Docker binaries,
- * the Docker config directory, whose plugins and hooks Docker runs, the home and config directories it finds them under,
- * the dynamic loader, shell startup and git settings.
+ * Whether slic applies a setting of a target's `.env.slic.local` when the stack is used from outside it: only the settings
+ * slic and its Compose files read, so no other, such as PATH, SHELLOPTS or an exported shell function, chooses what runs
+ * on the host. The Docker binaries choose executables, so they are left out too.
  *
  * @param string $key The environment variable name.
  *
- * @return bool Whether the setting chooses host executables.
+ * @return bool Whether the setting applies from outside the stack.
  */
-function slic_is_host_executable_setting( $key ) {
-	return 1 === preg_match( '/^(PATH|SLIC_DOCKER_BIN|SLIC_DOCKER_COMPOSE_BIN|DOCKER_CONFIG|HOME|XDG_CONFIG_HOME|BASH_ENV|ENV|LD_.*|DYLD_.*|GIT_.*)$/', $key );
+function slic_is_target_setting_read_from_outside( $key ) {
+	return 1 === preg_match( '/^((?!SLIC_DOCKER_BIN$|SLIC_DOCKER_COMPOSE_BIN$)SLIC_\w+|XDE|XDH|XDK|XDP|XDEBUG_DISABLE|WORDPRESS_\w+|MYSQL_\w+|COMPOSER_\w+|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_TLS|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PCOV_ENABLED|CLI_VERBOSITY|UID|GID)$/', $key );
 }
 
 /**
- * Puts back the host executable settings an env file loaded over a snapshot of the environment.
+ * Loads a target's `.env.slic.local`: whole for the stack slic runs in, only the settings slic reads from outside it.
  *
- * @param array<string,string> $host_env The environment to take the host executable settings from.
+ * @param string $env_file     The target's env file.
+ * @param bool   $from_outside Whether the target's stack is used from outside it.
  */
-function slic_restore_host_executable_settings( array $host_env ) {
-	foreach ( array_filter( array_keys( getenv() + $host_env ), __NAMESPACE__ . '\\slic_is_host_executable_setting' ) as $key ) {
-		putenv( isset( $host_env[ $key ] ) ? "{$key}={$host_env[ $key ]}" : $key );
+function slic_load_target_env_file( $env_file, $from_outside ) {
+	foreach ( read_env_file( $env_file ) as $key => $value ) {
+		if ( ! $from_outside || slic_is_target_setting_read_from_outside( $key ) ) {
+			putenv( "{$key}={$value}" );
+		}
 	}
 }
 
