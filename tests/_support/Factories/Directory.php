@@ -48,14 +48,16 @@ class Directory {
 	public static function createTemp( ?string $path = null ): self {
 		$path         ??= '/slic-test-plugins-dir-' . uniqid( '', true );
 		$absolutePath = sys_get_temp_dir() . '/' . ltrim( $path, '/' );
-		$directory    = new self( $absolutePath );
 
-		// The first segment: a nested path creates its parents too, and they are as much the test's. Only a real folder
-		// name is recorded: an empty segment, `.` or `..` would make the cleanup remove the temp directory or its parent.
-		$top = explode( '/', ltrim( $path, '/' ) )[0];
-		if ( ! in_array( $top, [ '', '.', '..' ], true ) ) {
-			self::$createdTemps[] = sys_get_temp_dir() . '/' . $top;
+		// The top-most directory this call creates: parents that already exist are not the test's to remove.
+		$top = $absolutePath;
+		while ( ! file_exists( dirname( $top ) ) ) {
+			$top = dirname( $top );
 		}
+
+		// The constructor refuses an existing directory, so everything from $top down is new.
+		$directory            = new self( $absolutePath );
+		self::$createdTemps[] = $top;
 
 		return $directory;
 	}

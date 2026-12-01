@@ -199,6 +199,12 @@ class WorktreeLifecycleTest extends BaseTestCase {
 		};
 
 		$waitUntil( static fn(): bool => str_contains( $output(), '[y/N]' ) );
+		// Changing the state before slic asks would not test what changes while it waits for the answer.
+		if ( proc_get_status( $process )['running'] && ! str_contains( $output(), '[y/N]' ) ) {
+			proc_terminate( $process );
+			proc_close( $process );
+			$this->fail( "slic did not ask for confirmation within 10 seconds:\n" . $output() );
+		}
 		if ( proc_get_status( $process )['running'] ) {
 			shell_exec( $beforeAnswer );
 			fwrite( $pipes[0], $input );

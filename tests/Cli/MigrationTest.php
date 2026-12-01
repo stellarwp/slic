@@ -204,7 +204,9 @@ class MigrationTest extends BaseTestCase {
 
 		$this->assertNotSame( '0', trim( (string) $status ), 'The file size limit should have stopped the first run.' );
 		$this->assertFileDoesNotExist( $runFile . '.backup', 'The first run should have been stopped before the backup was in place.' );
-		$this->assertLessThan( strlen( $original ), (int) @filesize( $runFile . '.backup.tmp' ), 'The first run should have been stopped partway through copying the backup.' );
+		$this->assertFileExists( $runFile . '.backup.tmp', 'The first run should have started copying the backup.' );
+		$this->assertGreaterThan( 0, filesize( $runFile . '.backup.tmp' ), 'The first run should have copied part of the backup.' );
+		$this->assertLessThan( strlen( $original ), filesize( $runFile . '.backup.tmp' ), 'The first run should have been stopped partway through copying the backup.' );
 
 		$retry = $this->slicExec( 'stack list', $this->dockerMockEnv() );
 
