@@ -608,7 +608,8 @@ class StackTest extends BaseTestCase {
 		$this->slicExec( 'here' );
 		$stackId                 = realpath( $site );
 		$this->createdStackIds[] = $stackId;
-		rename( $site, $site . '.moved' );
+		// Moved into a directory the test removes, so the site is gone from its path and leaves nothing behind.
+		rename( $site, $this->createTempDir() . '/moved' );
 		chdir( $otherStack );
 
 		$output = $this->slicExec( sprintf( $command, escapeshellarg( $stackId ) ), $this->dockerMockLogEnv() );
@@ -649,7 +650,8 @@ class StackTest extends BaseTestCase {
 		$stackId                 = realpath( $site );
 		$this->createdStackIds[] = $stackId;
 		$this->slicExec( 'use alpha', $this->dockerMockEnv() );
-		rename( $site, $site . '.moved' );
+		// Moved into a directory the test removes, so the site is gone from its path and leaves nothing behind.
+		rename( $site, $this->createTempDir() . '/moved' );
 		chdir( $this->createTempDir() );
 
 		$output = $this->slicExec( 'stack stop ' . escapeshellarg( $stackId ) . '; echo "exit=$?"', $this->dockerMockLogEnv() );

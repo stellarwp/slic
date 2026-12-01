@@ -8,7 +8,8 @@ class ContentDirOwnerTest extends BaseTestCase {
 
 	private function startAs( string $uid ): array {
 		$this->setUpPluginsDir();
-		$dockerLog = tempnam( sys_get_temp_dir(), 'slic-docker-log-' );
+		$dockerLog = $this->createTempDir() . '/docker.log';
+		touch( $dockerLog );
 
 		$this->slicExec( 'start', array_merge( $this->dockerMockEnv(), [
 			'SLIC_DOCKER_MOCK_LOG' => $dockerLog,
@@ -83,7 +84,8 @@ class ContentDirOwnerTest extends BaseTestCase {
 	 * @return string[] The logged Docker calls, arguments joined by `|`.
 	 */
 	private function runningMockCalls( string $command, string $running ): array {
-		$dockerLog = tempnam( sys_get_temp_dir(), 'slic-docker-log-' );
+		$dockerLog = $this->createTempDir() . '/docker.log';
+		touch( $dockerLog );
 		$mock      = dirname( __DIR__ ) . '/_support/bin/docker-running-mock';
 
 		$this->slicExec( $command, array_merge( $this->dockerMockEnv(), [
