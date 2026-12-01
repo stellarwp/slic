@@ -839,11 +839,36 @@ function slic_is_target_setting_read_from_outside( $key, $value ) {
  * @param bool   $from_outside Whether the target's stack is used from outside it.
  */
 function slic_load_target_env_file( $env_file, $from_outside ) {
+	$ignored = [];
 	foreach ( read_env_file( $env_file ) as $key => $value ) {
-		if ( ! $from_outside || slic_is_target_setting_read_from_outside( $key, $value ) ) {
+		if ( $from_outside && in_array( strtoupper( $key ), slic_target_host_path_settings(), true ) ) {
+			$ignored[] = $key;
+		} elseif ( ! $from_outside || slic_is_target_setting_read_from_outside( $key, $value ) ) {
 			putenv( "{$key}={$value}" );
 		}
 	}
+
+	static $noticed = false;
+	// Completions define SLIC_NO_MIGRATION: their output is the completions alone.
+	if ( $ignored && ! $noticed && ! defined( 'SLIC_NO_MIGRATION' ) ) {
+		$noticed = true;
+		echo yellow( 'Ignored ' . implode( ', ', $ignored ) . " from {$env_file}: run the command inside the stack, or with --stack, to use them." . PHP_EOL );
+	}
+}
+
+/**
+ * Returns the settings of a target's `.env.slic.local` that name host directories or files, or where the stack mounts
+ * them: from outside the stack they do not apply, as slic writes to them and Compose mounts them writable.
+ *
+ * @return string[] The setting names, upper case.
+ */
+function slic_target_host_path_settings() {
+	return [
+		// The target mount overrides, as slic_target_mount_base_keys() lists them.
+		'SLIC_WP_DIR', 'SLIC_PLUGINS_DIR', 'SLIC_THEMES_DIR', 'SLIC_WP_CONTENT_CONTAINER_DIR', 'COMPOSER_CACHE_DIR', 'SLIC_SCRIPTS',
+		// The other host directories slic writes to: airplane-mode's mu-plugins, a site's plugins and themes.
+		'SLIC_MU_PLUGINS_DIR', 'SLIC_SITE_PLUGINS_DIR', 'SLIC_SITE_THEMES_DIR',
+	];
 }
 
 /**

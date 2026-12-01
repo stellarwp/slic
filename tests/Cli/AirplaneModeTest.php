@@ -59,6 +59,20 @@ class AirplaneModeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_airplane_mode_from_outside_the_only_stack_does_not_touch_the_mu_plugins_directory_its_target_sets(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir   = $this->setUpPluginsDir();
+		$muPluginsDir = $this->createTempDir() . '/mu-plugins';
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_MU_PLUGINS_DIR={$muPluginsDir}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		chdir( $this->createTempDir() );
+
+		$output = $this->slicExec( 'airplane-mode on', $this->gitMockEnv() + $this->dockerMockEnv() );
+
+		$this->assertDirectoryDoesNotExist( $muPluginsDir, 'From outside the only stack, airplane-mode should not create the mu-plugins directory its target sets.' );
+		$this->assertMatchesRegularExpression( '#Ignored SLIC_MU_PLUGINS_DIR from \S*/test-plugin/\.env\.slic\.local.*--stack#', $output );
+	}
+
 	public function test_airplane_mode_help_shows_usage(): void {
 		$output = $this->slicExec( 'airplane-mode help' );
 

@@ -55,6 +55,27 @@ class RunTest extends BaseTestCase {
 		$this->assertDoesNotMatchRegularExpression( '/\s/', $user, 'The user should arrive as one argument.' );
 	}
 
+	public function test_run_uses_the_scripts_directory_its_target_sets_only_inside_the_stack(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$pluginsDir = $this->setUpPluginsDir();
+		file_put_contents( $pluginsDir . '/test-plugin/codeception.dist.yml', "paths:\n  tests: tests\n" );
+		$scripts = $this->createTempDir();
+		file_put_contents( $pluginsDir . '/test-plugin/.env.slic.local', "SLIC_SCRIPTS={$scripts}\n" );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+
+		$output = $this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_SCRIPTS' ] ) );
+		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=' . preg_quote( $scripts, '#' ) . '\]$#', 'Inside the stack, the scripts directory its target sets should apply.' );
+		$this->assertStringNotContainsString( 'Ignored', $output );
+
+		// Outside the only stack, a host directory its target sets does not apply, and slic says so.
+		chdir( $this->createTempDir() );
+		$output = $this->slicExec( 'run wpunit', $this->dockerMockLogEnv( [ 'SLIC_SCRIPTS' ] ) );
+		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=' . preg_quote( $scripts, '#' ) . '\]$#', 'Outside the stack, the scripts directory its target sets should not apply.', false );
+		$this->assertDockerCalled( '#codecept run wpunit \[SLIC_SCRIPTS=\S*containers/scripts\]$#', 'Outside the stack, slic\'s own scripts directory should apply.' );
+		$this->assertMatchesRegularExpression( '#Ignored SLIC_SCRIPTS from \S*/test-plugin/\.env\.slic\.local.*--stack#', $output );
+		$this->assertSame( 1, substr_count( $output, 'Ignored SLIC_SCRIPTS' ), 'The notice should print once.' );
+	}
+
 	public static function userCommandProvider(): array {
 		return [
 			'run'                   => [ 'run wpunit' ],
