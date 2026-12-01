@@ -473,6 +473,35 @@ class WorktreeTest extends BaseTestCase {
 		$this->assertDockerCalled( '#slic-stack\.worktree\.yml#', 'Bringing the stack down should not need the worktree mount.', false );
 	}
 
+	public static function worktreeTeardownProvider(): array {
+		return [
+			'stop, from the worktree'              => [ 'stop', true ],
+			'down, from the worktree'              => [ 'down', true ],
+			'stack stop <worktree>, from the base' => [ 'stack stop %s -y', false ],
+		];
+	}
+
+	#[DataProvider( 'worktreeTeardownProvider' )]
+	public function test_a_worktree_whose_target_is_gone_is_stopped_on_the_docker_endpoint_its_settings_name( string $command, bool $fromWorktree ): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		$worktreeStack = realpath( dirname( $pluginDir ) ) . '@test-plugin-feature-x';
+		file_put_contents( $pluginDir . '-feature-x/.env.slic.local', "DOCKER_CONTEXT=worktree-qa\n" );
+		rename( $pluginDir, $pluginDir . '-moved' );
+
+		chdir( $fromWorktree ? $pluginDir . '-feature-x' : dirname( $pluginDir ) );
+		try {
+			$this->slicExec( sprintf( $command, escapeshellarg( $worktreeStack ) ), $this->dockerMockLogEnv( [ 'DOCKER_CONTEXT' ] ) );
+		} finally {
+			chdir( dirname( $pluginDir ) );
+			rename( $pluginDir . '-moved', $pluginDir );
+			unlink( $pluginDir . '-feature-x/.env.slic.local' );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertDockerCalled( '# down .*\[DOCKER_CONTEXT=worktree-qa\]$#', 'The worktree stack should be brought down on the Docker endpoint its settings name.' );
+	}
+
 	public function test_a_worktree_whose_target_is_now_a_file_does_not_start(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );

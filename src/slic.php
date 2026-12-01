@@ -417,6 +417,10 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	}
 
 	$target_path = $skip_target ? '' : get_project_local_path( null, $stack_id );
+	// A worktree's own settings, such as the Docker endpoint it runs on, still apply when its target is gone.
+	if ( $skip_target && $stack_id && slic_stacks_is_worktree( $stack_id ) && is_dir( slic_stacks_get( $stack_id )['worktree_full_path'] ?? '' ) ) {
+		$target_path = slic_stacks_get( $stack_id )['worktree_full_path'];
+	}
 	if ( ! empty( $target_path ) ) {
 		// Load the local overrides from the target.
 		if ( file_exists( $target_path . '/.env.slic.local' ) ) {
