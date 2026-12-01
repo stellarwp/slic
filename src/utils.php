@@ -796,6 +796,17 @@ function slic_is_host_executable_setting( $key ) {
 }
 
 /**
+ * Puts back the host executable settings an env file loaded over a snapshot of the environment.
+ *
+ * @param array<string,string> $host_env The environment to take the host executable settings from.
+ */
+function slic_restore_host_executable_settings( array $host_env ) {
+	foreach ( array_filter( array_keys( getenv() + $host_env ), __NAMESPACE__ . '\\slic_is_host_executable_setting' ) as $key ) {
+		putenv( isset( $host_env[ $key ] ) ? "{$key}={$host_env[ $key ]}" : $key );
+	}
+}
+
+/**
  * Puts back the environment slic started with, so no setting loaded since then carries over.
  */
 function slic_restore_initial_environment() {

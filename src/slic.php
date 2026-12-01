@@ -284,6 +284,21 @@ function slic_is_teardown_command( array $argv ) {
 }
 
 /**
+ * Whether slic uses a stack from outside it: one neither chosen with --stack or SLIC_STACK nor the one the working directory is in.
+ *
+ * @param string $stack_id The stack identifier.
+ *
+ * @return bool Whether the stack is used from outside it.
+ */
+function slic_stack_is_used_from_outside( $stack_id ) {
+	global $SLIC_STACK_OVERRIDE;
+	// The SLIC_STACK slic started with: a target's files must not make their own stack an explicit choice.
+	$explicit_stack = ! empty( $SLIC_STACK_OVERRIDE ) ? $SLIC_STACK_OVERRIDE : ( slic_initial_environment()['SLIC_STACK'] ?? '' );
+
+	return ( $explicit_stack ? slic_stacks_resolve_from_path( $explicit_stack ) : slic_stacks_resolve_from_cwd() ) !== $stack_id;
+}
+
+/**
  * Sets up the environment from the cli tool.
  *
  * @param string      $root_dir The cli tool root directory.
@@ -429,9 +444,7 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 	}
 
 	if ( $outside_stack ) {
-		foreach ( array_filter( array_keys( getenv() + $host_env ), __NAMESPACE__ . '\\slic_is_host_executable_setting' ) as $key ) {
-			putenv( isset( $host_env[ $key ] ) ? "{$key}={$host_env[ $key ]}" : $key );
-		}
+		slic_restore_host_executable_settings( $host_env );
 	}
 
 	// Load the stack's XDebug configuration after the target's overrides: an XDP set there is the user's, like one in the shell.
@@ -981,8 +994,13 @@ function slic_switch_target( $target, $stack_id = null ) {
 	$target_path = get_project_local_path( $full_target );
 
 	// Automatic site-layout values are defaults; target-local configuration remains authoritative.
+	$host_env = getenv();
 	if ( file_exists( $target_path . '/.env.slic.local' ) ) {
 		load_env_file( $target_path . '/.env.slic.local' );
+	}
+	// From outside the stack, the target's files do not choose host executables, as in setup_slic_env().
+	if ( slic_stack_is_used_from_outside( $stack_id ) ) {
+		slic_restore_host_executable_settings( $host_env );
 	}
 
 	foreach ( $mount_keys as $key ) {

@@ -338,6 +338,24 @@ class UseTest extends BaseTestCase {
 		);
 	}
 
+	public function test_using_a_target_of_the_only_stack_from_outside_it_does_not_run_the_docker_its_target_sets(): void {
+		$this->slicExec( 'stack stop all -y', $this->dockerMockEnv() );
+		$marker = $this->createTempDir() . '/ran';
+		$docker = $this->createTempDir() . '/docker';
+		file_put_contents( $docker, "#!/bin/sh\ntouch " . escapeshellarg( $marker ) . "\n" );
+		chmod( $docker, 0755 );
+		$stackDir = $this->setUpPluginsDir();
+		// A PHP version other than the stack's makes `use` restart it.
+		file_put_contents( $stackDir . '/test-plugin/slic.json', json_encode( [ 'phpVersion' => '8.1' ] ) );
+		file_put_contents( $stackDir . '/test-plugin/.env.slic.local', "SLIC_DOCKER_BIN={$docker}\nSLIC_DOCKER_COMPOSE_BIN={$docker}\n" );
+		chdir( $this->createTempDir() );
+
+		$this->slicExec( 'use test-plugin', $this->dockerMockLogEnv() );
+
+		$this->assertFileDoesNotExist( $marker, '`use` from outside the only stack should not run the Docker binaries its target sets.' );
+		$this->assertDockerCalled( '#-p slic_#', '`use` should apply the target PHP version with Compose.' );
+	}
+
 	public function test_a_php_version_with_a_line_break_does_not_add_settings_to_the_stack_state_file(): void {
 		$marker   = $this->createTempDir() . '/ran';
 		$stackDir = $this->setUpPluginsDir();
