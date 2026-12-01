@@ -326,6 +326,8 @@ function get_status_of_forked_children( array $children = [] ) {
 		$child_status = 0;
 
 		pcntl_waitpid( $pid, $child_status );
+		// The wait status packs the exit code, an exit of 1 is 256: passed to exit() as is, it would wrap around to 0.
+		$child_status = pcntl_wifexited( $child_status ) ? pcntl_wexitstatus( $child_status ) : 1;
 
 		if ( $child_status > $status ) {
 			$status = $child_status;

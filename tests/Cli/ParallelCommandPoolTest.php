@@ -80,6 +80,34 @@ class ParallelCommandPoolTest extends BaseTestCase {
 		$this->assertCount( 2, $this->composerInstallWorkdirs( $dockerLog ) );
 	}
 
+	public static function forkedCommandProvider(): array {
+		return [
+			'composer' => [ 'composer install', '/common slic composer install$' ],
+			// slic runs npm through a script, `bash -c ". <script>"`, in the directory.
+			'npm'      => [ 'npm install', '/common slic bash -c ' ],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'forkedCommandProvider' )]
+	public function test_a_failing_directory_fails_the_command_with_process_control( string $command, string $failingCall ): void {
+		if ( ! function_exists( 'pcntl_fork' ) ) {
+			$this->markTestSkipped( 'The PHP running the tests has no process control.' );
+		}
+		$pluginsDir = $this->setUpPluginsDir( 'test-plugin' );
+		mkdir( $pluginsDir . '/test-plugin/common' );
+		foreach ( [ '', '/common' ] as $dir ) {
+			file_put_contents( $pluginsDir . "/test-plugin{$dir}/composer.json", '{}' );
+			file_put_contents( $pluginsDir . "/test-plugin{$dir}/package.json", '{}' );
+		}
+		$this->slicExec( 'use test-plugin' );
+		$this->slicExec( 'interactive off' );
+		$this->slicExec( 'build-prompt off' );
+
+		$output = $this->slicExec( $command . '; echo "slic-exit:$?"', [ 'SLIC_DOCKER_MOCK_FAIL' => $failingCall ] + $this->dockerMockEnv() );
+
+		$this->assertStringNotContainsString( 'slic-exit:0', $output, 'A directory that fails in a forked child should fail the command.' . PHP_EOL . $output );
+	}
+
 	/**
 	 * Returns the working directories `composer install` ran in, in order, from a docker mock log.
 	 */
