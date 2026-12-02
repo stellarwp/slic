@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # [3.0.0] - 2026-12-02
 
+### Upgrading from a 3.0.0 pre-release
+- Run `slic update` once. `slic here`, `slic use` and `slic start` keep using the `3.0.0` images already on the machine, so an install that ran a pre-release keeps its pre-release images until `slic update` pulls the final ones. It pulls the images of the current stack's PHP version: run it from a stack on each PHP version you use, or switch with `slic php-version set <version>`, which pulls them too.
+
 ### Changed
 - Breaking Change - The `slic here` command will now create a new stack for the current path instead of changing the context of the previously only stack to the path.
 - Breaking Change - The `XDK` configuration variable (`slic` by default) is now used as **root** for each stack IDE key. An `XDK` of `slic` will create stack IDE keys like `slic_<stack_hash>` and not just `slic` as it was before.
