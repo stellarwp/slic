@@ -172,15 +172,16 @@ function slic_stacks_unregister($stack_id) {
 			}
 		}
 
-		// Clean up the stack's state file before unregistering
-		$state_file = slic_stacks_get_state_file($stack_id);
-		if (file_exists($state_file)) {
-			@unlink($state_file);
+		unset($stacks[$stack_id]);
+		if (!slic_stacks_write_registry($stacks)) {
+			return false;
 		}
+
+		// Its settings go once it is unregistered, so a failed registry write leaves the stack whole.
+		@unlink(slic_stacks_get_state_file($stack_id));
 		// Its `.lock` stays: deleted while a `slic use` holds it, the next `slic use` would lock a new file alongside it.
 
-		unset($stacks[$stack_id]);
-		return slic_stacks_write_registry($stacks);
+		return true;
 	});
 }
 

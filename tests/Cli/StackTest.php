@@ -64,6 +64,30 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_stack_keeps_its_settings_when_unregistering_it_cannot_write_the_registry(): void {
+		$otherStack = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		$pluginsDir = realpath( $this->setUpPluginsDir() );
+		$stateFile  = self::slicRoot() . '/.env.slic.run.' . substr( md5( $pluginsDir ), 0, 8 );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->assertFileExists( $stateFile );
+		// JSON reads 1e999 as INF and cannot write it back, so the registry write fails.
+		$registry = self::slicRoot() . '/.env.slic.stacks';
+		$original = file_get_contents( $registry );
+		$stacks   = json_decode( $original, true );
+		$stacks[ $otherStack ]['unwritable'] = '__INF__';
+		file_put_contents( $registry, str_replace( '"__INF__"', '1e999', json_encode( $stacks ) ) );
+
+		try {
+			$output = $this->slicExec( 'stack stop ' . escapeshellarg( $pluginsDir ), $this->dockerMockEnv() );
+			$after  = json_decode( file_get_contents( $registry ), true );
+		} finally {
+			file_put_contents( $registry, $original );
+		}
+
+		$this->assertArrayHasKey( $pluginsDir, $after, 'The failed write should leave the stack registered.' . PHP_EOL . $output );
+		$this->assertFileExists( $stateFile, 'A stack still registered should keep its settings.' . PHP_EOL . $output );
+	}
+
 	public function test_stack_prune_removes_the_containers_and_networks_of_stopped_stacks_only(): void {
 		$env = [
 			// Lines of "<Compose project> <state> <container ID>".
