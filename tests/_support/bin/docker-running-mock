@@ -1,0 +1,23 @@
+#!/bin/bash
+# A mock docker binary that keeps argument boundaries in its log and can report running services.
+# When SLIC_DOCKER_MOCK_LOG is set, each call's arguments are appended to that file, joined by `|`.
+# SLIC_DOCKER_MOCK_RUNNING lists the services `ps --services` reports as running, e.g. "wordpress".
+if [ -n "${SLIC_DOCKER_MOCK_LOG:-}" ]; then
+	(IFS='|'; echo "$*") >> "$SLIC_DOCKER_MOCK_LOG"
+fi
+# `context show` prints the context Docker resolves, as Docker does.
+if [ "${1:-} ${2:-}" = 'context show' ]; then
+	echo "${DOCKER_CONTEXT:-default}"
+	exit 0
+fi
+# `context inspect <name> --format …` prints the host the context points at: the local socket.
+if [ "${1:-} ${2:-}" = 'context inspect' ]; then
+	echo 'unix:///var/run/docker.sock'
+	exit 0
+fi
+for arg in "$@"; do
+	if [ "$arg" = "--services" ]; then
+		printf '%s\n' ${SLIC_DOCKER_MOCK_RUNNING//,/ }
+	fi
+done
+exit 0

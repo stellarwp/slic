@@ -59,6 +59,12 @@ function run_docker_compose_argv( array $arguments, array $options, bool $realti
 	$environment = [];
 	$is_ci       = is_ci();
 
+	// Add project name for stack isolation, as docker_compose() does.
+	$project_name = get_stack_project_name();
+	if ( null !== $project_name ) {
+		$options = array_merge( [ '-p', $project_name ], $options );
+	}
+
 	// Match the legacy Compose helpers' local Linux networking and Xdebug settings.
 	if ( ! $is_ci && os() === 'Linux' ) {
 		$override = stack( '-linux-override' );
@@ -94,6 +100,7 @@ function run_docker_compose_argv( array $arguments, array $options, bool $realti
 		array_splice( $arguments, 1, 0, $flags[ $subcommand ] ?? [] );
 	}
 
+	docker_compose_check_endpoint( null, array_merge( $options, $arguments ) );
 	$command = array_merge( $prefix, $options, $arguments );
 
 	if ( ! $realtime ) {
@@ -147,6 +154,18 @@ function docker_binary_argv(): array {
 	// Use Docker with the inherited environment, including DOCKER_HOST/DOCKER_CONTEXT.
 	// Wrappers must share those settings; options hidden inside a script cannot be inferred.
 	return [ 'docker' ];
+}
+
+/**
+ * Returns the Docker command for a shell command line: the Docker executable and global options Compose runs with, as
+ * the `--context` of a `docker --context <name> compose` Compose command, else the `SLIC_DOCKER_BIN` one.
+ *
+ * @return string The Docker command, its arguments shell-quoted.
+ */
+function docker_command(): string {
+	$docker = docker_binary_argv();
+
+	return [ 'docker' ] === $docker ? docker_bin() : implode( ' ', array_map( 'escapeshellarg', $docker ) );
 }
 
 /**

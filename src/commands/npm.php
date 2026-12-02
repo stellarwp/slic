@@ -34,12 +34,12 @@ if ( '--pretty' === end( $command ) ) {
 	$command = 'npm ' . implode( ' ', $command );
 	$command = get_script_command( build_npm_script( $command ) );
 
-	$docker_command = sprintf( 'docker exec --user "%d:%d" --workdir %s %s ' . $command,
+	$docker_command = docker_command() . sprintf( ' exec --user "%d:%d" --workdir %s %s ',
 		getenv( 'SLIC_UID' ),
 		getenv( 'SLIC_GID' ),
 		escapeshellarg( get_project_container_path() ),
 		get_service_id( 'slic' )
-	);
+	) . $command;
 	$status = process_realtime( $docker_command );
 
 	// If there is a status other than 0, we have an error. Bail.
@@ -56,12 +56,12 @@ if ( '--pretty' === end( $command ) ) {
 
 		echo light_cyan( "Temporarily using " . slic_target() . PHP_EOL );
 
-		$docker_command = sprintf( 'docker exec --user "%d:%d" --workdir %s %s ' . $command,
+		$docker_command = docker_command() . sprintf( ' exec --user "%d:%d" --workdir %s %s ',
 			getenv( 'SLIC_UID' ),
 			getenv( 'SLIC_GID' ),
 			escapeshellarg( get_project_container_path() ),
 			get_service_id( 'slic' )
-		);
+		) . $command;
 		$status = process_realtime( $docker_command );
 
 		slic_switch_target( $using );
@@ -75,5 +75,5 @@ if ( '--pretty' === end( $command ) ) {
 	$command = get_script_command( build_npm_script( $command ) );
 
 	$pool = build_command_pool( $command, [], [ 'common' ] );
-	execute_command_pool( $pool );
+	exit( execute_command_pool( $pool ) );
 }

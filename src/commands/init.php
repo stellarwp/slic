@@ -39,7 +39,34 @@ $branch = $sub_args( 'branch' );
 // If a plugin isn't passed as an argument, the target is the current plugin being used.
 if ( empty( $plugin ) ) {
 	$plugin = slic_target();
+
+	if ( empty( $plugin ) ) {
+		echo magenta( "No target to initialize: run `{$cli_name} init <plugin>`, or select one with `{$cli_name} use <target>`." . PHP_EOL );
+		exit( 1 );
+	}
+
 	echo light_cyan( "Using {$plugin}" . PHP_EOL );
+}
+
+// Resolve the stack once, before cloning or writing anything. Only the build switches the stack's target: without it,
+// init needs no stack. A fresh install that builds gets its first stack, as `use` does; otherwise the build uses the
+// stack whose settings slic loaded, not one a SLIC_STACK in its target's files names.
+if ( ! getenv( 'SLIC_BUILD_PROMPT' ) ) {
+	$stack_id = slic_current_stack();
+} elseif ( 0 === slic_stacks_count() ) {
+	$stack_id = slic_create_first_stack( $cli_name );
+} else {
+	$stack_id = slic_loaded_stack() ?? slic_current_stack_or_fail( "Cannot initialize {$plugin} without an active stack." );
+}
+
+// A worktree stack's target is its worktree, which stays on the branch it was registered with.
+if ( null !== $branch && $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
+	$stack = slic_stacks_get( $stack_id );
+
+	if ( explode( '/', $plugin )[0] === ( $stack['worktree_target'] ?? null ) && $branch !== ( $stack['worktree_branch'] ?? null ) ) {
+		echo magenta( "This worktree stack uses the {$stack['worktree_branch']} branch of {$stack['worktree_target']}: run `{$cli_name} init {$plugin}` without a branch, or add a worktree for {$branch}." . PHP_EOL );
+		exit( 1 );
+	}
 }
 
 clone_plugin( $plugin, $branch );
@@ -56,7 +83,7 @@ if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
 	$current_target = slic_target();
 
 	if ( $current_target !== $plugin ) {
-		slic_switch_target( $plugin );
+		slic_switch_target( $plugin, $stack_id );
 	}
 
 	$command_pool = maybe_build_install_command_pool( 'composer', $plugin, [ 'common' ] );
@@ -64,7 +91,7 @@ if ( getenv( 'SLIC_BUILD_PROMPT' ) ) {
 	execute_command_pool( $command_pool );
 
 	if ( $current_target !== $plugin ) {
-		slic_switch_target( $current_target );
+		slic_switch_target( $current_target, $stack_id );
 	}
 }
 

@@ -50,7 +50,7 @@ slic here
 - If `wp-config.php` or a `wp/` subdirectory exists at the current path, slic enters **WordPress root mode**. It will look for plugins in `wp-content/plugins/` and themes in `wp-content/themes/` relative to the root.
 - Otherwise, slic enters **plugins directory mode**. It treats the current directory as a plugins directory and uses its own internal WordPress installation.
 
-Running `slic here reset` restores the default directories inside the slic installation.
+Running `slic here reset` stops the current stack and unregisters it, with its target and settings; with no stack registered, it sets slic up on the default directories inside the slic installation.
 
 ### Step 2: Select a target
 
@@ -61,7 +61,7 @@ slic use my-plugin
 slic use event-tickets/common
 ```
 
-This stores the target in `.env.slic.run` as the `SLIC_CURRENT_PROJECT` variable.
+This stores the target in the stack's own state file, `.env.slic.run.<hash>`, as the `SLIC_CURRENT_PROJECT` variable.
 
 ### Step 3: Initialize the target
 
@@ -140,8 +140,11 @@ slic loads environment files in this order (later files override earlier ones):
 |-------|------|----------|---------|
 | 1 | `.env.slic` | slic repo root | Default configuration (version-controlled, do not edit) |
 | 2 | `.env.slic.local` | slic repo root | Machine-specific overrides for all projects |
-| 3 | `.env.slic.run` | slic repo root | Runtime state (set by slic commands, auto-generated) |
-| 4 | `.env.slic.local` | Target plugin/theme root | Project-specific overrides |
+| 3 | `.env.slic.run` | slic repo root | Runtime state shared by all stacks (set by slic commands, auto-generated) |
+| 4 | `.env.slic.run.<hash>` | slic repo root | The stack's own state: target, PHP version, Xdebug (auto-generated, one per stack) |
+| 5 | `.env.slic.local` | Target plugin/theme root | Project-specific overrides; see below for when it applies in full |
+
+The target's `.env.slic.local` applies in full only inside the stack: run from the stack's directory, or with `--stack`/`SLIC_STACK` naming it. Used from outside the stack (for example, the only registered stack run from elsewhere), slic applies only the settings it reads itself (the `SLIC_*` settings, ports, Xdebug, Docker endpoint, numeric `SLIC_UID`/`SLIC_GID`) and ignores the host directory settings (`SLIC_PLUGINS_DIR`, `SLIC_THEMES_DIR`, `SLIC_WP_DIR`, `COMPOSER_CACHE_DIR`, `SLIC_SCRIPTS` and the like), printing a notice that names them. The full list is `slic_target_settings_read_from_outside()` in `src/utils.php`.
 
 ### Key environment variables
 
@@ -150,7 +153,7 @@ slic loads environment files in this order (later files override earlier ones):
 | `SLIC_PHP_VERSION` | `7.4` | PHP version for containers |
 | `SLIC_CURRENT_PROJECT` | (none) | Currently selected target |
 | `MYSQL_ROOT_PASSWORD` | `password` | Database root password |
-| `WORDPRESS_HTTP_PORT` | `8888` | WordPress HTTP port on localhost |
+| `WORDPRESS_HTTP_PORT` | (Docker-assigned) | WordPress HTTP port on localhost; set it to pin one |
 | `SLIC_GIT_HANDLE` | (none) | GitHub handle for cloning plugins |
 | `XDEBUG_DISABLE` | `0` | Set to `1` to disable Xdebug extension |
 | `PCOV_ENABLED` | `0` | Set to `1` to enable PCOV for coverage collection |

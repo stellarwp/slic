@@ -1,0 +1,84 @@
+#!/bin/bash
+# A mock docker binary that does nothing and exits successfully, unless told to fail.
+# When SLIC_DOCKER_MOCK_LOG is set, each call's arguments are appended to that file,
+# followed by `[NAME=value]` for each environment variable named in SLIC_DOCKER_MOCK_ENV.
+if [ -n "${SLIC_DOCKER_MOCK_LOG:-}" ]; then
+	line="$*"
+	for name in ${SLIC_DOCKER_MOCK_ENV:-}; do
+		line="$line [$name=${!name-}]"
+	done
+	echo "$line" >> "$SLIC_DOCKER_MOCK_LOG"
+fi
+# When SLIC_DOCKER_MOCK_ARGV_LOG is set, each call's arguments are appended to that file one per line, so a test can
+# tell where one argument ends.
+if [ -n "${SLIC_DOCKER_MOCK_ARGV_LOG:-}" ]; then
+	# One write per call, so the arguments of calls made in parallel, as by the command pool, do not interleave.
+	argv_block="$(printf '%s\n' "$@")"
+	printf '%s\n' "$argv_block" >> "$SLIC_DOCKER_MOCK_ARGV_LOG"
+fi
+# When SLIC_DOCKER_MOCK_WAIT is set, a call whose arguments match that regular expression waits, up to 10 seconds,
+# for the file SLIC_DOCKER_MOCK_WAIT_FILE to exist, so a test can act while slic is in the middle of a command.
+if [ -n "${SLIC_DOCKER_MOCK_WAIT:-}" ] && [[ "$*" =~ $SLIC_DOCKER_MOCK_WAIT ]]; then
+	for _ in $(seq 100); do
+		[ -e "$SLIC_DOCKER_MOCK_WAIT_FILE" ] && break
+		sleep 0.1
+	done
+fi
+# When SLIC_DOCKER_MOCK_MISSING_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as for a context that is gone.
+if [ -n "${SLIC_DOCKER_MOCK_MISSING_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_MISSING_CONTEXT" ]; then
+	echo "context \"$DOCKER_CONTEXT\" does not exist" >&2
+	exit 1
+fi
+# When SLIC_DOCKER_MOCK_FAIL is set, a call whose arguments match that regular expression fails, `context show` among them.
+if [ -n "${SLIC_DOCKER_MOCK_FAIL:-}" ] && [[ "$*" =~ $SLIC_DOCKER_MOCK_FAIL ]]; then
+	exit 1
+fi
+# `context show` prints the context Docker resolves: DOCKER_CONTEXT, else SLIC_DOCKER_MOCK_CURRENT_CONTEXT, standing for the
+# current context of the Docker config, as `docker context use` sets it, else `default`. It reads the local config only.
+# A leading `--context <name>`, as a `docker --context <name> compose` Compose command keeps, resolves that context.
+if [ "${1:-}" = '--context' ] && [ "${3:-} ${4:-}" = 'context show' ]; then
+	echo "$2"
+	exit 0
+fi
+if [ "${1:-} ${2:-}" = 'context show' ]; then
+	echo "${DOCKER_CONTEXT:-${SLIC_DOCKER_MOCK_CURRENT_CONTEXT:-default}}"
+	exit 0
+fi
+# `context inspect <name> --format '{{.Endpoints.docker.Host}}'` prints the host of that context, after a leading
+# `--context <name>` too: the one SLIC_DOCKER_MOCK_CONTEXT_HOSTS maps it to, as "qa-a=unix:///a.sock,qa-b=tcp://b:2375",
+# else the local socket.
+args=("$@")
+[ "${1:-}" = '--context' ] && args=("${@:3}")
+if [ "${args[0]:-} ${args[1]:-}" = 'context inspect' ]; then
+	host='unix:///var/run/docker.sock'
+	for pair in ${SLIC_DOCKER_MOCK_CONTEXT_HOSTS//,/ }; do
+		[ "${pair%%=*}" = "${args[2]:-}" ] && host="${pair#*=}"
+	done
+	echo "$host"
+	exit 0
+fi
+# When SLIC_DOCKER_MOCK_DOWN_CONTEXT is set, a call made with that DOCKER_CONTEXT fails, as when the context exists but its
+# daemon is not running.
+if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SLIC_DOCKER_MOCK_DOWN_CONTEXT" ]; then
+	echo "Cannot connect to the Docker daemon" >&2
+	exit 1
+fi
+# When SLIC_DOCKER_MOCK_PS_ALL or SLIC_DOCKER_MOCK_NETWORK_LS is set, `ps -a` or `network ls` prints it as its output.
+if [ "${args[0]:-}" = 'ps' ] && [[ " ${args[*]} " == *' -a '* ]] && [ -n "${SLIC_DOCKER_MOCK_PS_ALL:-}" ]; then
+	printf '%s\n' "$SLIC_DOCKER_MOCK_PS_ALL"
+	exit 0
+fi
+if [ "${args[0]:-} ${args[1]:-}" = 'network ls' ] && [ -n "${SLIC_DOCKER_MOCK_NETWORK_LS:-}" ]; then
+	printf '%s\n' "$SLIC_DOCKER_MOCK_NETWORK_LS"
+	exit 0
+fi
+# Container ID lookups, as `docker ps --format '{{.ID}}'`, find one running container.
+# SLIC_DOCKER_MOCK_RUNNING lists the services `ps --services` reports as running, e.g. "wordpress".
+for arg in "$@"; do
+	if [ "$arg" = '{{.ID}}' ]; then
+		echo 'slic-test-container'
+	elif [ "$arg" = '--services' ]; then
+		printf '%s\n' ${SLIC_DOCKER_MOCK_RUNNING//,/ }
+	fi
+done
+exit 0

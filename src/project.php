@@ -70,13 +70,28 @@ function get_target_content_type( $target = null ) {
 }
 
 /**
+ * Returns whether a target can be resolved without exiting: resolving one that is missing, or that is both a plugin and
+ * a theme, exits.
+ *
+ * @param string $target The target, with or without a subdirectory.
+ *
+ * @return bool Whether the target is `site`, or is either a plugin or a theme.
+ */
+function slic_target_is_resolvable( $target ) {
+	$base_target = explode( '/', $target )[0];
+
+	return 'site' === $target || ( is_dir( slic_plugins_dir( $base_target ) ) xor is_dir( slic_themes_dir( $base_target ) ) );
+}
+
+/**
  * Returns the local filesystem path for a target.
  *
- * @param string|null $target The target to resolve. Defaults to the current slic target.
+ * @param string|null $target   The target to resolve. Defaults to the current slic target.
+ * @param string|null $stack_id The stack whose files to resolve the target in. Defaults to the current stack.
  *
  * @return string The local target path.
  */
-function get_project_local_path( $target = null ) {
+function get_project_local_path( $target = null, $stack_id = null ) {
 	$target = $target ?: slic_target();
 
 	if ( empty( $target ) ) {
@@ -87,6 +102,17 @@ function get_project_local_path( $target = null ) {
 				return slic_themes_dir();
 			default:
 				return realpath( getenv( 'SLIC_HERE_DIR' ) );
+		}
+	}
+
+	// A worktree stack mounts its worktree over the target, so the target's files are the worktree's.
+	$stack_id = $stack_id ?: slic_current_stack();
+	if ( $stack_id && slic_stacks_is_worktree( $stack_id ) ) {
+		$stack = slic_stacks_get( $stack_id );
+		$parts = explode( '/', $target, 2 );
+
+		if ( isset( $stack['worktree_full_path'], $stack['worktree_target'] ) && $parts[0] === $stack['worktree_target'] ) {
+			return $stack['worktree_full_path'] . ( isset( $parts[1] ) ? '/' . $parts[1] : '' );
 		}
 	}
 
@@ -160,8 +186,24 @@ function project_get_slic_json( $project_root_path ) {
  * @param string $project_root_path The path to the project root.
  */
 function project_apply_config( $project_root_path ) {
+	$config = project_read_config( $project_root_path );
+
+	if ( null !== $config ) {
+		project_apply_php_version( ...$config );
+	}
+}
+
+/**
+ * Reads a project's .env.slic.local, slic.json and composer.json files, reporting the ones that cannot be parsed.
+ *
+ * @param string $project_root_path The path to the project root.
+ *
+ * @return array{0: string, 1: array<string,mixed>|null, 2: array<string,mixed>|null}|null The .env.slic.local
+ *                                  contents, slic.json and composer.json, or null if they could not be read.
+ */
+function project_read_config( $project_root_path ) {
 	if ( ! $project_root_path ) {
-		return;
+		return null;
 	}
 
 	$has_error = false;
@@ -201,10 +243,22 @@ function project_apply_config( $project_root_path ) {
 		          . PHP_EOL
 		);
 
-		return;
+		return null;
 	}
 
-	project_apply_php_version( $slic_env_local, $slic_json, $composer_json );
+	return [ $slic_env_local, $slic_json, $composer_json ];
+}
+
+/**
+ * Returns the PHP version a project selects in its slic.json or, failing that, in its composer.json.
+ *
+ * @param array<string,mixed>|null $slic_json     The slic.json file as an array.
+ * @param array<string,mixed>|null $composer_json The composer.json file as an array.
+ *
+ * @return string|null The PHP version, or null if the project selects none.
+ */
+function project_get_php_version( $slic_json, $composer_json ) {
+	return normalize_php_version( $slic_json['phpVersion'] ?? project_get_composer_php_version( $composer_json ) );
 }
 
 /**
@@ -311,9 +365,7 @@ function project_apply_php_version( $slic_env_local, $slic_json, $composer_json 
 	$effective       = normalize_php_version( getenv( 'SLIC_PHP_VERSION' ) );
 	$cli_override    = normalize_php_version( getenv( 'SLIC_PHP_CLI_VERSION' ) );
 	$is_staged       = getenv( 'SLIC_PHP_VERSION_STAGED' ) === '1';
-	$project_version = normalize_php_version(
-		$slic_json['phpVersion'] ?? project_get_composer_php_version( $composer_json )
-	);
+	$project_version = project_get_php_version( $slic_json, $composer_json );
 
 	// SLIC_PHP_VERSION passed via the command line, e.g. SLIC_PHP_VERSION=8.4 slic use <project>.
 	if ( $cli_override ) {
@@ -350,5 +402,24 @@ function project_apply_php_version( $slic_env_local, $slic_json, $composer_json 
 	if ( $project_version && $project_version !== $effective ) {
 		project_show_php_version_message( $project_version, 'auto-detected from project', 'success' );
 		slic_set_php_version( $project_version );
+
+		return;
+	}
+
+	// Switch to the PHP version detected from the env file of the stack slic loaded, if any.
+	$stack_id = slic_loaded_stack();
+	if ( $stack_id !== null ) {
+		$stack_env_file       = slic_stacks_get_state_file( $stack_id );
+		$stack_env_file_lines = read_env_file( $stack_env_file );
+
+		if ( isset( $stack_env_file_lines['SLIC_PHP_VERSION'] ) ) {
+			$local = normalize_php_version( $stack_env_file_lines['SLIC_PHP_VERSION'] );
+
+			if ( $local && $local !== $effective ) {
+				project_show_php_version_message( $local, 'from stack\'s file', 'switch' );
+				project_maybe_show_version_mismatch_message( $local, $project_version );
+				slic_set_php_version( $local );
+			}
+		}
 	}
 }

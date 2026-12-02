@@ -45,7 +45,7 @@ function args( array $map = [], ?array $source = null, $offset = 1 ) {
 	}
 
 	return static function ( $key, $default = null ) use ( $full_map ) {
-		return null !== $full_map[ $key ] ? $full_map[ $key ] : $default;
+		return $full_map[ $key ] ?? $default;
 	};
 }
 
@@ -294,7 +294,13 @@ function is_ci() {
 	return false;
 }
 
-// Whether the current run context is a `slic` binary one or not.
+/**
+ * Returns whether the current run context is a slic binary one or not.
+ *
+ * Checks environment variables to determine if the code is running in a slic context.
+ *
+ * @return bool Whether the current run context is a slic binary one or not.
+ */
 function is_slic() {
 	$env_vars = [
 		'STELLAR_SLIC',
@@ -355,13 +361,34 @@ function write_env_file( $file, array $lines = [], $update = false ) {
 
 	$new_lines = array_merge( $existing_lines, $lines );
 
+	// A line break in a key or value would write another setting to the file.
+	foreach ( $new_lines as $key => $value ) {
+		if ( preg_match( '/[\r\n]/', $key . $value ) ) {
+			echo PHP_EOL . "The {$key} setting contains a line break; nothing was written to {$file}.";
+			exit( 1 );
+		}
+	}
+
 	$data = implode( "\n", array_map( static function ( $key, $value ) {
 		return "{$key}={$value}";
 	}, array_keys( $new_lines ), $new_lines ) );
 
-	// If this is the first time creating the .env.slic.run file, assume this is the first run and place the CLI version in `.build-version`.
-	if ( false !== strpos( $file, '.env.slic.run' ) && ! is_file( $file ) ) {
+	// The first run file, global or a stack's, marks the first run: record the CLI version, but never over a 2.x build's.
+	if ( 0 === strpos( basename( $file ), '.env.slic.run' ) && ! is_file( $file ) && ! is_file( SLIC_ROOT_DIR . '/.build-version' ) ) {
 		write_build_version();
+	}
+
+	if ( '.env.slic.run' === basename( $file ) && ! is_file( $file ) ) {
+		// A run file this version creates is not a 2.x one: a stack registry, even an empty one, keeps it from being migrated.
+		require_once __DIR__ . '/stacks.php';
+		$has_registry = slic_stacks_with_lock( static function () {
+			return is_file( slic_stacks_registry_file() ) || slic_stacks_write_registry( [] );
+		} );
+
+		if ( ! $has_registry ) {
+			echo PHP_EOL . 'Could not create the stack registry ' . slic_stacks_registry_file() . "; nothing was written.";
+			exit( 1 );
+		}
 	}
 
 	$put = file_put_contents( $file, $data );
@@ -605,8 +632,9 @@ function download_file( $source_url, $dest_file, $verify_host = true ) {
 		return false;
 	}
 
-	// This will fclose as well.
-	curl_close( $curl_handle );
+	// Releasing the handle flushes and closes the destination file.
+	unset( $curl_handle );
+	fclose( $file_handle );
 
 	debug( "File $source_url downloaded." . PHP_EOL );
 
@@ -715,5 +743,151 @@ function normalize_php_version( $version ) {
 		$version .= '.0';
 	}
 
-	return $version;
+	// Anything else, as a value with a line break, is no version: it would write other settings to the state file.
+	return 1 === preg_match( '/^\d+\.\d+\z/', $version ) ? $version : null;
+}
+
+/**
+ * Gets the state file path for a specific stack.
+ *
+ * @param string|null $stack_id The stack identifier. If null, returns the default .env.slic.run path.
+ *
+ * @return string The absolute path to the stack's state file.
+ */
+function get_stack_env_file( $stack_id = null ) {
+	if ( null === $stack_id ) {
+		return root( '.env.slic.run' );
+	}
+
+	// Load stacks.php functions if not already loaded
+	if ( ! function_exists( 'slic_stacks_get_state_file' ) ) {
+		require_once __DIR__ . '/stacks.php';
+	}
+
+	return slic_stacks_get_state_file( $stack_id );
+}
+
+/**
+ * Returns the environment slic started with, recorded on the first call, before any env file loaded into it.
+ *
+ * @return array<string,string> The environment variables slic started with.
+ */
+function slic_initial_environment() {
+	static $environment = null;
+
+	if ( null === $environment ) {
+		$environment = getenv();
+	}
+
+	return $environment;
+}
+
+/**
+ * Returns the settings slic applies from a target's `.env.slic.local` when the stack is used from outside it: the ones
+ * slic and its Compose files read. The Docker binaries, PATH, and slic's own stack state are not among them.
+ *
+ * @return string[] The setting names, upper case.
+ */
+function slic_target_settings_read_from_outside() {
+	return [
+		// slic's own settings, from `.env.slic` and the getenv() calls in src/.
+		'CLI_VERBOSITY', 'SLIC_TEST_SUBNET', 'SLIC_GIT_DOMAIN', 'SLIC_GIT_HANDLE', 'SLIC_BUILD_PROMPT', 'SLIC_BUILD_SUBDIR',
+		'SLIC_INTERACTIVE', 'SLIC_PHP_VERSION', 'SLIC_COMPOSER_VERSION', 'SLIC_DB_IMAGE', 'SLIC_DB_NO_MIN', 'SLIC_HOST',
+		// Directories slic and the Compose files read; slic_target_host_path_settings() lists the ones on the host.
+		'SLIC_PLUGINS_DIR', 'SLIC_THEMES_DIR', 'SLIC_WP_DIR', 'SLIC_MU_PLUGINS_DIR', 'SLIC_SITE_PLUGINS_DIR',
+		'SLIC_SITE_THEMES_DIR', 'SLIC_SCRIPTS', 'SLIC_WP_CONTENT_CONTAINER_DIR', 'COMPOSER_CACHE_DIR',
+		// Container settings the Compose files read.
+		'SLIC_DB_PLATFORM', 'SLIC_DB_HEALTHCHECK', 'SLIC_CHROME_IMAGE', 'SLIC_CHROME_CONTAINER_SHM_SIZE', 'SLIC_PLAYWRIGHT_IMAGE',
+		'SLIC_PLAYWRIGHT_CONTAINER_SHM_SIZE', 'SLIC_WP_HTTP_BLOCK_EXTERNAL', 'SLIC_DISABLE_WP_CRON', 'SLIC_WP_AUTO_UPDATE_CORE',
+		'SLIC_AUTOMATIC_UPDATER_DISABLED', 'MYSQL_ROOT_PASSWORD', 'COMPOSER_AUTH', 'CI', 'PCOV_ENABLED', 'XDEBUG_DISABLE',
+		// The ports the Compose files publish the services on.
+		'WORDPRESS_HTTP_PORT', 'SLIC_DB_LOCALHOST_PORT', 'SLIC_REDIS_LOCALHOST_PORT',
+		// XDebug settings.
+		'XDE', 'XDH', 'XDK', 'XDP',
+		// The Docker endpoint the stack runs on.
+		'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH',
+		// The user the containers run as: numbers only, see slic_is_target_setting_read_from_outside().
+		'SLIC_UID', 'SLIC_GID', 'UID', 'GID',
+	];
+}
+
+/**
+ * Whether slic applies a setting of a target's `.env.slic.local` when the stack is used from outside it: only the settings
+ * slic and its Compose files read, so no other, such as PATH, SHELLOPTS or an exported shell function, chooses what runs
+ * on the host, and the user ids apply only as numbers. Names compare in upper case, as Windows looks them up whatever
+ * their case, so no spelling of an excluded setting gets through.
+ *
+ * @param string $key   The environment variable name.
+ * @param string $value The environment variable value.
+ *
+ * @return bool Whether the setting applies from outside the stack.
+ */
+function slic_is_target_setting_read_from_outside( $key, $value ) {
+	$key = strtoupper( $key );
+
+	if ( in_array( $key, [ 'SLIC_UID', 'SLIC_GID', 'UID', 'GID' ], true ) ) {
+		return 1 === preg_match( '/^\d*$/', $value );
+	}
+
+	return in_array( $key, slic_target_settings_read_from_outside(), true );
+}
+
+/**
+ * Loads a target's `.env.slic.local`: whole for the stack slic runs in, only the settings slic reads from outside it.
+ *
+ * @param string               $env_file     The target's env file.
+ * @param bool                 $from_outside Whether the target's stack is used from outside it.
+ * @param array<string,string> $recorded     From outside, the host directories `use` recorded for the target inside the
+ *                                           stack: they stand in for the ones the file sets, so the stack keeps its mounts.
+ */
+function slic_load_target_env_file( $env_file, $from_outside, array $recorded = [] ) {
+	$ignored = [];
+	foreach ( read_env_file( $env_file ) as $key => $value ) {
+		$name = strtoupper( $key );
+		if ( $from_outside && in_array( $name, slic_target_host_path_settings(), true ) ) {
+			$ignored[] = $key;
+			if ( isset( $recorded[ $name ] ) ) {
+				putenv( "{$name}={$recorded[ $name ]}" );
+			}
+		} elseif ( ! $from_outside || slic_is_target_setting_read_from_outside( $key, $value ) ) {
+			putenv( "{$key}={$value}" );
+		}
+	}
+
+	static $noticed = false;
+	global $argv;
+	// Completions define SLIC_NO_MIGRATION: their output is the completions alone. Teardown uses none of these settings.
+	if ( $ignored && ! $noticed && ! defined( 'SLIC_NO_MIGRATION' ) && ! slic_is_teardown_command( (array) $argv ) ) {
+		$noticed = true;
+		// On standard error, so a command's output, such as `-q host-ip`'s, stays its value alone.
+		fwrite( STDERR, yellow( 'Ignored ' . implode( ', ', $ignored ) . " from {$env_file}: run the command inside the stack, or with --stack, to use them." . PHP_EOL ) );
+	}
+}
+
+/**
+ * Returns the settings of a target's `.env.slic.local` that name host directories or files, or where the stack mounts
+ * them: from outside the stack they do not apply, as slic writes to them and Compose mounts them writable.
+ *
+ * @return string[] The setting names, upper case.
+ */
+function slic_target_host_path_settings() {
+	return [
+		// The target mount overrides, as slic_target_mount_base_keys() lists them.
+		'SLIC_WP_DIR', 'SLIC_PLUGINS_DIR', 'SLIC_THEMES_DIR', 'SLIC_WP_CONTENT_CONTAINER_DIR', 'COMPOSER_CACHE_DIR', 'SLIC_SCRIPTS',
+		// The other host directories slic writes to: airplane-mode's mu-plugins, a site's plugins and themes.
+		'SLIC_MU_PLUGINS_DIR', 'SLIC_SITE_PLUGINS_DIR', 'SLIC_SITE_THEMES_DIR',
+	];
+}
+
+/**
+ * Puts back the environment slic started with, so no setting loaded since then carries over.
+ */
+function slic_restore_initial_environment() {
+	$initial_env = slic_initial_environment();
+	foreach ( array_diff_key( getenv(), $initial_env ) as $key => $value ) {
+		putenv( $key );
+	}
+	foreach ( $initial_env as $key => $value ) {
+		putenv( "{$key}={$value}" );
+	}
 }

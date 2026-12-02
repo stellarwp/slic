@@ -1,0 +1,39 @@
+<?php
+/**
+ * Completer for toggle commands (on/off/status).
+ *
+ * @package StellarWP\Slic\Completions
+ */
+
+namespace StellarWP\Slic\Completions;
+
+/**
+ * Class ToggleCompleter
+ *
+ * Shared completer for commands that have on/off/status options:
+ * - airplane-mode
+ * - build-prompt
+ * - build-subdir
+ * - cache
+ * - debug
+ * - interactive
+ *
+ * @package StellarWP\Slic\Completions
+ */
+class ToggleCompleter {
+	/**
+	 * Available toggle options.
+	 *
+	 * @var array
+	 */
+	private const OPTIONS = [ 'on', 'off', 'status' ];
+
+	/**
+	 * Gets toggle option completions.
+	 *
+	 * @return array List of options.
+	 */
+	public function get_completions(): array {
+		return self::OPTIONS;
+	}
+}
