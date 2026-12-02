@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multiple, isolated Docker Compose projects per path 
 - Git worktree multi-stack support for concurrent development workflows
 - New `slic worktree` command, with `add`, `list`, `merge`, `remove` and `sync` subcommands, leveraging dedicated stacks for each worktree
-- New `slic stack` command to `list` the registered stacks, show a stack's `info`, and `stop` one stack or `stop all` of them
+- New `slic stack` command to `list` the registered stacks, show a stack's `info`, `stop` one stack or `stop all` of them, and `prune` the containers and networks of the stopped stacks, which free the networks Docker can create
 - Support for the `NO_COLOR` environment variable: when it is set, slic prints its output without colors
 - Interactive Terminal User Interface (TUI) for the `slic use` command. Running `slic use` without arguments now opens an interactive selection menu with fuzzy search and current selection indicator.
 - New `slic completion` command with subcommands to install bash/zsh/fish completions

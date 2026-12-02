@@ -76,6 +76,48 @@ class StackTest extends BaseTestCase {
 		$this->assertFileDoesNotExist( $stateFile . '.lock', 'Unregistering a stack should remove its lock file with its state file.' . PHP_EOL . $output );
 	}
 
+	public function test_stack_prune_removes_the_containers_and_networks_of_stopped_stacks_only(): void {
+		$env = [
+			// Lines of "<Compose project> <state> <container ID>".
+			'SLIC_DOCKER_MOCK_PS_ALL'     => implode( "\n", [
+				'slic_aaaaaaaa exited stopped-a1',
+				'slic_aaaaaaaa created stopped-a2',
+				'slic_bbbbbbbb running running-b1',
+				'slic_bbbbbbbb exited running-b2',
+				'slic exited slic-2x',
+				'other exited other-project',
+			] ),
+			// Lines of "<Compose project> <network ID>"; slic_cccccccc has a network and no containers left.
+			'SLIC_DOCKER_MOCK_NETWORK_LS' => implode( "\n", [
+				'slic_aaaaaaaa net-a',
+				'slic_bbbbbbbb net-b',
+				'slic_cccccccc net-c',
+				'slic net-2x',
+				'other net-other',
+			] ),
+		] + $this->dockerMockLogEnv();
+
+		$output = $this->slicExec( 'stack prune', $env );
+
+		$this->assertDockerCalled( '#^rm stopped-a1 stopped-a2$#', 'The stopped stack\'s containers should be removed.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '#^network rm net-a net-c$#', 'The stopped stacks\' networks should be removed.' . PHP_EOL . $output );
+		$this->assertDockerCalled( '#running-b|slic-2x|other-project|net-b|net-2x|net-other#', 'A running stack, slic 2.x and other projects should be left alone.', false );
+		$this->assertStringContainsString( 'slic_aaaaaaaa', $output );
+		$this->assertStringContainsString( 'slic_cccccccc', $output );
+	}
+
+	public function test_stack_prune_removes_nothing_when_no_stack_is_stopped(): void {
+		$env = [
+			'SLIC_DOCKER_MOCK_PS_ALL'     => 'slic_bbbbbbbb running running-b1',
+			'SLIC_DOCKER_MOCK_NETWORK_LS' => 'slic_bbbbbbbb net-b',
+		] + $this->dockerMockLogEnv();
+
+		$output = $this->slicExec( 'stack prune', $env );
+
+		$this->assertDockerCalled( '#^(rm|network rm) #', 'Nothing should be removed.', false );
+		$this->assertStringContainsString( 'No stopped stacks to prune', $output );
+	}
+
 	public static function anotherStackQueryCommands(): array {
 		return [
 			'stack info' => [ 'stack info %s' ],

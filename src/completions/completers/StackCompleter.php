@@ -22,7 +22,7 @@ class StackCompleter {
 	 *
 	 * @var array
 	 */
-	private const SUBCOMMANDS = [ 'list', 'stop', 'info' ];
+	private const SUBCOMMANDS = [ 'list', 'stop', 'info', 'prune' ];
 
 	/**
 	 * Gets completions for the 'stack' command.

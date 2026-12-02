@@ -63,6 +63,15 @@ if [ -n "${SLIC_DOCKER_MOCK_DOWN_CONTEXT:-}" ] && [ "${DOCKER_CONTEXT:-}" = "$SL
 	echo "Cannot connect to the Docker daemon" >&2
 	exit 1
 fi
+# When SLIC_DOCKER_MOCK_PS_ALL or SLIC_DOCKER_MOCK_NETWORK_LS is set, `ps -a` or `network ls` prints it as its output.
+if [ "${args[0]:-}" = 'ps' ] && [[ " ${args[*]} " == *' -a '* ]] && [ -n "${SLIC_DOCKER_MOCK_PS_ALL:-}" ]; then
+	printf '%s\n' "$SLIC_DOCKER_MOCK_PS_ALL"
+	exit 0
+fi
+if [ "${args[0]:-} ${args[1]:-}" = 'network ls' ] && [ -n "${SLIC_DOCKER_MOCK_NETWORK_LS:-}" ]; then
+	printf '%s\n' "$SLIC_DOCKER_MOCK_NETWORK_LS"
+	exit 0
+fi
 # Container ID lookups, as `docker ps --format '{{.ID}}'`, find one running container.
 # SLIC_DOCKER_MOCK_RUNNING lists the services `ps --services` reports as running, e.g. "wordpress".
 for arg in "$@"; do

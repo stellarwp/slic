@@ -376,6 +376,16 @@ slic stack stop all --yes   # Same as -y
 
 This is useful when you want to free up system resources or restart your Docker environment cleanly.
 
+##### Pruning Stopped Stacks
+
+Each stack has its own Docker network. A stack whose containers stopped without `slic stop`, as when Docker or the machine restarted, keeps its network, and enough of those use up the networks Docker can create: starting a stack then fails with "all predefined address pools have been fully subnetted". To free them:
+
+```bash
+slic stack prune
+```
+
+It removes the containers and networks of every stack with no running container, and leaves running stacks as they are. Volumes, the registered stacks and their settings are kept, so `slic start` recreates a pruned stack.
+
 ##### Targeting a Specific Stack
 
 When working with multiple stacks, you can target a specific one in two ways:

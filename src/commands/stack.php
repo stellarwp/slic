@@ -32,6 +32,11 @@ if ( $is_help ) {
 		<light_cyan>info [<stack>]</light_cyan>
 		Show detailed information about a stack. If no stack is provided, uses current stack.
 
+		<light_cyan>prune</light_cyan>
+		Remove the containers and networks of every stack with no running container, so Docker
+		does not run out of networks to create. Volumes and stack settings are kept:
+		<light_cyan>{$cli_name} start</light_cyan> recreates a pruned stack.
+
 	OPTIONS:
 
 		<light_cyan>-y, --yes</light_cyan>
@@ -58,6 +63,9 @@ if ( $is_help ) {
 
 		<light_cyan>{$cli_name} stack info</light_cyan>
 		Show information about the current stack.
+
+		<light_cyan>{$cli_name} stack prune</light_cyan>
+		Remove the containers and networks of the stopped stacks.
 	HELP;
 
 	echo colorize( $help );
@@ -105,6 +113,10 @@ switch ( $subcommand ) {
 
 	case 'info':
 		command_stack_info( $target_stack_id );
+		break;
+
+	case 'prune':
+		command_stack_prune();
 		break;
 
 	default:
@@ -518,4 +530,68 @@ function command_stack_info( $stack_id = null ) {
 	}
 
 	echo PHP_EOL;
+}
+
+/**
+ * Removes the containers and networks of the slic stacks that have no running container.
+ *
+ * Each stack has its own network, and a stack whose containers stopped without `slic stop`, as when Docker restarted,
+ * keeps it: enough of those use up the networks Docker can create. Volumes, the registry and the stacks' settings stay,
+ * so `slic start` recreates a pruned stack.
+ */
+function command_stack_prune() {
+	$label = 'com.docker.compose.project';
+	// Rows of the Compose project, then the format's fields, for the slic stacks' resources only.
+	$list = static function ( $command, $format ) use ( $label ) {
+		exec( docker_command() . " {$command} --filter label={$label} --format '{{.Label \"{$label}\"}} {$format}'", $lines, $status );
+		if ( 0 !== $status ) {
+			echo magenta( "Could not list the Docker {$command} resources." . PHP_EOL );
+			exit( 1 );
+		}
+
+		// A slic stack's project is named after its hash; slic 2.x used `slic` and other projects are not slic's.
+		return array_values( array_filter( array_map( static function ( $line ) {
+			return explode( ' ', $line );
+		}, $lines ), static function ( $row ) {
+			return (bool) preg_match( '/^slic_[0-9a-f]{8}$/', $row[0] );
+		} ) );
+	};
+	$containers = $list( 'ps -a', '{{.State}} {{.ID}}' );
+	$networks   = $list( 'network ls', '{{.ID}}' );
+
+	$running = [];
+	foreach ( $containers as [ $project, $state ] ) {
+		if ( ! in_array( $state, [ 'exited', 'created', 'dead' ], true ) ) {
+			$running[ $project ] = true;
+		}
+	}
+	$stopped = static function ( $row ) use ( $running ) {
+		return ! isset( $running[ $row[0] ] );
+	};
+	$containers = array_filter( $containers, $stopped );
+	$networks   = array_filter( $networks, $stopped );
+	$projects   = array_unique( array_column( array_merge( $containers, $networks ), 0 ) );
+
+	if ( empty( $projects ) ) {
+		echo colorize( "No stopped stacks to prune." . PHP_EOL );
+		return;
+	}
+
+	$status = 0;
+	// Containers first: Docker does not remove a network a container still uses. Without -f, a container started since is kept.
+	foreach ( [ 'rm' => array_column( $containers, 2 ), 'network rm' => array_column( $networks, 1 ) ] as $command => $ids ) {
+		if ( ! empty( $ids ) ) {
+			passthru( docker_command() . " {$command} " . implode( ' ', array_map( 'escapeshellarg', $ids ) ) . ' >/dev/null', $removed );
+			$status = $status ?: $removed;
+		}
+	}
+
+	if ( 0 !== $status ) {
+		echo magenta( "Could not remove every container and network of the stopped stacks." . PHP_EOL );
+		exit( 1 );
+	}
+
+	sort( $projects );
+	echo colorize( "Pruned " . count( $projects ) . " stopped stack(s): <yellow>" . implode( ', ', $projects ) . "</yellow>" . PHP_EOL );
+	echo colorize( "Their volumes and settings are kept: <light_cyan>slic start</light_cyan> recreates a stack. Running stacks are left as they are." . PHP_EOL );
 }
