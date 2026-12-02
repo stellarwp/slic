@@ -177,8 +177,7 @@ function slic_stacks_unregister($stack_id) {
 		if (file_exists($state_file)) {
 			@unlink($state_file);
 		}
-		// The lock `slic use` switches the target under.
-		@unlink($state_file . '.lock');
+		// Its `.lock` stays: deleted while a `slic use` holds it, the next `slic use` would lock a new file alongside it.
 
 		unset($stacks[$stack_id]);
 		return slic_stacks_write_registry($stacks);
