@@ -784,6 +784,27 @@ class WorktreeTest extends BaseTestCase {
 		);
 	}
 
+	public function test_a_worktree_stack_finds_its_target_when_the_global_run_file_names_another_plugins_directory(): void {
+		$pluginDir = $this->setUpGitPluginStack();
+		$this->slicExec( 'worktree add feature-x -y', $this->dockerMockEnv() );
+		// A 3.0.0 pre-release kept the current stack's settings in the global run file.
+		$runFile    = self::slicRoot() . '/.env.slic.run';
+		$runFileWas = is_file( $runFile ) ? file_get_contents( $runFile ) : null;
+		file_put_contents( $runFile, 'SLIC_BASE_PLUGINS_DIR=' . $this->createTempDir() . PHP_EOL, FILE_APPEND );
+
+		chdir( dirname( $pluginDir ) . '/test-plugin-feature-x' );
+		try {
+			$output = $this->slicExec( 'using', $this->dockerMockEnv() );
+		} finally {
+			null === $runFileWas ? unlink( $runFile ) : file_put_contents( $runFile, $runFileWas );
+			chdir( dirname( $pluginDir ) );
+			$this->slicExec( 'worktree remove feature-x -y', $this->dockerMockEnv() );
+		}
+
+		$this->assertStringNotContainsString( 'Unable to resolve target', $output, 'A worktree stack should mount its own plugins directory, not the one in the global run file.' );
+		$this->assertStringContainsString( 'Using test-plugin', $output );
+	}
+
 	public function test_a_worktree_stack_uses_the_composer_cache_set_on_its_base_stack(): void {
 		$pluginDir = $this->setUpGitPluginStack();
 		$cacheDir  = $this->createTempDir();

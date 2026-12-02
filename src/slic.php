@@ -396,9 +396,16 @@ function setup_slic_env( $root_dir, $reset = false, $stack_id = null, $teardown 
 
 	// Read the staged PHP version before a project's .env.slic.local can overwrite it.
 	// The run settings are the global run file's, with the stack's own state file over them, as they were loaded.
-	$run_env = [];
-	foreach ( array_filter( [ $run_file, $stack_run_file ?? '' ], 'is_file' ) as $run_env_file ) {
-		$run_env = array_merge( $run_env, read_env_file( $run_env_file ) );
+	$run_env = is_file( $run_file ) ? read_env_file( $run_file ) : [];
+	if ( isset( $stack_run_file ) && is_file( $stack_run_file ) ) {
+		$stack_env = read_env_file( $stack_run_file );
+		// A mount the stack sets wins over the global run file's base value for it, as a 3.0.0 pre-release left there.
+		foreach ( slic_target_mount_base_keys() as $key => $base_key ) {
+			if ( isset( $stack_env[ $key ] ) || isset( $stack_env[ $base_key ] ) ) {
+				unset( $run_env[ $key ], $run_env[ $base_key ] );
+			}
+		}
+		$run_env = array_merge( $run_env, $stack_env );
 	}
 
 	if ( ( $run_env['SLIC_PHP_VERSION_STAGED'] ?? '' ) === '1' && isset( $run_env['SLIC_PHP_VERSION'] ) ) {
