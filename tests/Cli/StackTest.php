@@ -88,6 +88,30 @@ class StackTest extends BaseTestCase {
 		$this->assertFileExists( $stateFile, 'A stack still registered should keep its settings.' . PHP_EOL . $output );
 	}
 
+	public function test_unregistering_a_stack_warns_when_its_settings_cannot_be_deleted(): void {
+		$otherStack = realpath( $this->setUpPluginsDir( 'other-plugin' ) );
+		$this->setUpPluginsDir();
+		$stateFile = self::slicRoot() . '/.env.slic.run.' . substr( md5( $otherStack ), 0, 8 );
+		$this->assertFileExists( $stateFile );
+		// unlink() fails on a directory on every OS, as it does on Windows for a file another process has open.
+		unlink( $stateFile );
+		mkdir( $stateFile );
+		touch( $stateFile . '/keep' );
+
+		try {
+			$output = $this->slicExec( 'stack stop ' . escapeshellarg( $otherStack ) . '; echo "exit=$?"', $this->dockerMockEnv() );
+			$after  = json_decode( file_get_contents( self::slicRoot() . '/.env.slic.stacks' ), true );
+		} finally {
+			unlink( $stateFile . '/keep' );
+			rmdir( $stateFile );
+		}
+
+		$this->assertArrayNotHasKey( $otherStack, $after, 'The stack should be unregistered.' . PHP_EOL . $output );
+		$this->assertStringContainsString( 'exit=0', $output, 'Unregistering succeeded, so the command should too.' );
+		$this->assertStringContainsString( basename( $stateFile ), $output, 'The warning should name the settings file to delete.' );
+		$this->assertMatchesRegularExpression( '/could not delete/i', $output, 'A settings file left behind should be reported.' );
+	}
+
 	public function test_stack_prune_removes_the_containers_and_networks_of_stopped_stacks_only(): void {
 		$env = [
 			// Lines of "<Compose project> <state> <container ID>".

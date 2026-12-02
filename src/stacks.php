@@ -178,7 +178,11 @@ function slic_stacks_unregister($stack_id) {
 		}
 
 		// Its settings go once it is unregistered, so a failed registry write leaves the stack whole.
-		@unlink(slic_stacks_get_state_file($stack_id));
+		$state_file = slic_stacks_get_state_file($stack_id);
+		if (file_exists($state_file) && !@unlink($state_file)) {
+			// The stack is unregistered all the same; `slic here` would merge a file left behind into the next one.
+			echo "Warning: could not delete {$state_file}. Delete it, or registering this stack again brings back its old settings.\n";
+		}
 		// Its `.lock` stays: deleted while a `slic use` holds it, the next `slic use` would lock a new file alongside it.
 
 		return true;
