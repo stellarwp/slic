@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `slic info` reads the current stack's settings file as well as `.env.slic.run`, and lists it among the files it read. Before, a stale value in `.env.slic.run` showed as the runtime value over the stack's own. It also shows a setting turned off with `0`, and its override, instead of only the override.
 - A worktree stack uses the Composer cache directory set on its base stack with `slic composer-cache set`.
 - A worktree stack mounts its own plugins, themes and WordPress directories when `.env.slic.run` still holds a stack's settings from a 3.0.0 pre-release. Before, every command in the worktree failed with "Unable to resolve target".
+- Unregistering a stack removes its `.env.slic.run.<hash>.lock` file along with its settings.
 
 # [2.5.1] - 2026-10-02
 

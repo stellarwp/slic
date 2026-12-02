@@ -64,6 +64,18 @@ class StackTest extends BaseTestCase {
 		);
 	}
 
+	public function test_unregistering_a_stack_removes_its_target_switch_lock(): void {
+		$pluginsDir = realpath( $this->setUpPluginsDir() );
+		$stateFile  = self::slicRoot() . '/.env.slic.run.' . substr( md5( $pluginsDir ), 0, 8 );
+		$this->slicExec( 'use test-plugin', $this->dockerMockEnv() );
+		$this->assertFileExists( $stateFile . '.lock', 'slic use should create the lock it switches the target under.' );
+
+		$output = $this->slicExec( 'stack stop ' . escapeshellarg( $pluginsDir ), $this->dockerMockEnv() );
+
+		$this->assertFileDoesNotExist( $stateFile, 'Unregistering a stack should remove its state file.' . PHP_EOL . $output );
+		$this->assertFileDoesNotExist( $stateFile . '.lock', 'Unregistering a stack should remove its lock file with its state file.' . PHP_EOL . $output );
+	}
+
 	public static function anotherStackQueryCommands(): array {
 		return [
 			'stack info' => [ 'stack info %s' ],
